@@ -1,0 +1,22 @@
+{$DOMAIN} {
+	# TLS 1.3 (mínimo 1.2 por compatibilidad, prioriza 1.3)
+	tls {
+		protocols tls1.2 tls1.3
+	}
+
+	# Cabeceras de seguridad adicionales en el borde
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		-Server
+	}
+
+	reverse_proxy app:3000
+
+	encode zstd gzip
+	log {
+		output file /data/access.log
+		format json
+	}
+}

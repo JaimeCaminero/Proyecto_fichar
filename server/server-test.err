@@ -1,0 +1,288 @@
+(node:34964) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+Error interno: AggregateError [ECONNREFUSED]: 
+    at C:\Users\JaimeCamineroCouchei\OneDrive - Search Engine Business SL\Escritorio\Proyecto_fichar\server\node_modules\pg-pool\index.js:45:11
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async PGStore._asyncQuery (C:\Users\JaimeCamineroCouchei\OneDrive - Search Engine Business SL\Escritorio\Proyecto_fichar\server\node_modules\connect-pg-simple\index.js:322:21) {
+  code: 'ECONNREFUSED',
+  [errors]: [
+    Error: connect ECONNREFUSED ::1:5433
+        at createConnectionError (node:net:1754:14)
+        at afterConnectMultiple (node:net:1784:16) {
+      errno: -4078,
+      code: 'ECONNREFUSED',
+      syscall: 'connect',
+      address: '::1',
+      port: 5433
+    },
+    Error: connect ECONNREFUSED 127.0.0.1:5433
+        at createConnectionError (node:net:1754:14)
+        at afterConnectMultiple (node:net:1784:16) {
+      errno: -4078,
+      code: 'ECONNREFUSED',
+      syscall: 'connect',
+      address: '127.0.0.1',
+      port: 5433
+    }
+  ]
+}
+Error interno: AggregateError [ECONNREFUSED]: 
+    at C:\Users\JaimeCamineroCouchei\OneDrive - Search Engine Business SL\Escritorio\Proyecto_fichar\server\node_modules\pg-pool\index.js:45:11
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async PGStore._asyncQuery (C:\Users\JaimeCamineroCouchei\OneDrive - Search Engine Business SL\Escritorio\Proyecto_fichar\server\node_modules\connect-pg-simple\index.js:322:21) {
+  code: 'ECONNREFUSED',
+  [errors]: [
+    Error: connect ECONNREFUSED ::1:5433
+        at createConnectionError (node:net:1754:14)
+        at afterConnectMultiple (node:net:1784:16) {
+      errno: -4078,
+      code: 'ECONNREFUSED',
+      syscall: 'connect',
+      address: '::1',
+      port: 5433
+    },
+    Error: connect ECONNREFUSED 127.0.0.1:5433
+        at createConnectionError (node:net:1754:14)
+        at afterConnectMultiple (node:net:1784:16) {
+      errno: -4078,
+      code: 'ECONNREFUSED',
+      syscall: 'connect',
+      address: '127.0.0.1',
+      port: 5433
+    }
+  ]
+}
+Error interno: AggregateError [ECONNREFUSED]: 
+    at C:\Users\JaimeCamineroCouchei\OneDrive - Search Engine Business SL\Escritorio\Proyecto_fichar\server\node_modules\pg-pool\index.js:45:11
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async PGStore._asyncQuery (C:\Users\JaimeCamineroCouchei\OneDrive - Search Engine Business SL\Escritorio\Proyecto_fichar\server\node_modules\connect-pg-simple\index.js:322:21) {
+  code: 'ECONNREFUSED',
+  [errors]: [
+    Error: connect ECONNREFUSED ::1:5433
+        at createConnectionError (node:net:1754:14)
+        at afterConnectMultiple (node:net:1784:16) {
+      errno: -4078,
+      code: 'ECONNREFUSED',
+      syscall: 'connect',
+      address: '::1',
+      port: 5433
+    },
+    Error: connect ECONNREFUSED 127.0.0.1:5433
+        at createConnectionError (node:net:1754:14)
+        at afterConnectMultiple (node:net:1784:16) {
+      errno: -4078,
+      code: 'ECONNREFUSED',
+      syscall: 'connect',
+      address: '127.0.0.1',
+      port: 5433
+    }
+  ]
+}
+Error interno: AggregateError [ECONNREFUSED]: 
+    at C:\Users\JaimeCamineroCouchei\OneDrive - Search Engine Business SL\Escritorio\Proyecto_fichar\server\node_modules\pg-pool\index.js:45:11
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async PGStore._asyncQuery (C:\Users\JaimeCamineroCouchei\OneDrive - Search Engine Business SL\Escritorio\Proyecto_fichar\server\node_modules\connect-pg-simple\index.js:322:21) {
+  code: 'ECONNREFUSED',
+  [errors]: [
+    Error: connect ECONNREFUSED ::1:5433
+        at createConnectionError (node:net:1754:14)
+        at afterConnectMultiple (node:net:1784:16) {
+      errno: -4078,
+      code: 'ECONNREFUSED',
+      syscall: 'connect',
+      address: '::1',
+      port: 5433
+    },
+    Error: connect ECONNREFUSED 127.0.0.1:5433
+        at createConnectionError (node:net:1754:14)
+        at afterConnectMultiple (node:net:1784:16) {
+      errno: -4078,
+      code: 'ECONNREFUSED',
+      syscall: 'connect',
+      address: '127.0.0.1',
+      port: 5433
+    }
+  ]
+}
+Error interno: AggregateError [ECONNREFUSED]: 
+    at C:\Users\JaimeCamineroCouchei\OneDrive - Search Engine Business SL\Escritorio\Proyecto_fichar\server\node_modules\pg-pool\index.js:45:11
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async PGStore._asyncQuery (C:\Users\JaimeCamineroCouchei\OneDrive - Search Engine Business SL\Escritorio\Proyecto_fichar\server\node_modules\connect-pg-simple\index.js:322:21) {
+  code: 'ECONNREFUSED',
+  [errors]: [
+    Error: connect ECONNREFUSED ::1:5433
+        at createConnectionError (node:net:1754:14)
+        at afterConnectMultiple (node:net:1784:16) {
+      errno: -4078,
+      code: 'ECONNREFUSED',
+      syscall: 'connect',
+      address: '::1',
+      port: 5433
+    },
+    Error: connect ECONNREFUSED 127.0.0.1:5433
+        at createConnectionError (node:net:1754:14)
+        at afterConnectMultiple (node:net:1784:16) {
+      errno: -4078,
+      code: 'ECONNREFUSED',
+      syscall: 'connect',
+      address: '127.0.0.1',
+      port: 5433
+    }
+  ]
+}
+Failed to prune sessions: AggregateError [ECONNREFUSED]: 
+    at C:\Users\JaimeCamineroCouchei\OneDrive - Search Engine Business SL\Escritorio\Proyecto_fichar\server\node_modules\pg-pool\index.js:45:11
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async PGStore._asyncQuery (C:\Users\JaimeCamineroCouchei\OneDrive - Search Engine Business SL\Escritorio\Proyecto_fichar\server\node_modules\connect-pg-simple\index.js:322:21) {
+  code: 'ECONNREFUSED',
+  [errors]: [
+    Error: connect ECONNREFUSED ::1:5433
+        at createConnectionError (node:net:1754:14)
+        at afterConnectMultiple (node:net:1784:16) {
+      errno: -4078,
+      code: 'ECONNREFUSED',
+      syscall: 'connect',
+      address: '::1',
+      port: 5433
+    },
+    Error: connect ECONNREFUSED 127.0.0.1:5433
+        at createConnectionError (node:net:1754:14)
+        at afterConnectMultiple (node:net:1784:16) {
+      errno: -4078,
+      code: 'ECONNREFUSED',
+      syscall: 'connect',
+      address: '127.0.0.1',
+      port: 5433
+    }
+  ]
+}
+Failed to prune sessions: AggregateError [ECONNREFUSED]: 
+    at C:\Users\JaimeCamineroCouchei\OneDrive - Search Engine Business SL\Escritorio\Proyecto_fichar\server\node_modules\pg-pool\index.js:45:11
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async PGStore._asyncQuery (C:\Users\JaimeCamineroCouchei\OneDrive - Search Engine Business SL\Escritorio\Proyecto_fichar\server\node_modules\connect-pg-simple\index.js:322:21) {
+  code: 'ECONNREFUSED',
+  [errors]: [
+    Error: connect ECONNREFUSED ::1:5433
+        at createConnectionError (node:net:1754:14)
+        at afterConnectMultiple (node:net:1784:16) {
+      errno: -4078,
+      code: 'ECONNREFUSED',
+      syscall: 'connect',
+      address: '::1',
+      port: 5433
+    },
+    Error: connect ECONNREFUSED 127.0.0.1:5433
+        at createConnectionError (node:net:1754:14)
+        at afterConnectMultiple (node:net:1784:16) {
+      errno: -4078,
+      code: 'ECONNREFUSED',
+      syscall: 'connect',
+      address: '127.0.0.1',
+      port: 5433
+    }
+  ]
+}
+Failed to prune sessions: AggregateError [ECONNREFUSED]: 
+    at C:\Users\JaimeCamineroCouchei\OneDrive - Search Engine Business SL\Escritorio\Proyecto_fichar\server\node_modules\pg-pool\index.js:45:11
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async PGStore._asyncQuery (C:\Users\JaimeCamineroCouchei\OneDrive - Search Engine Business SL\Escritorio\Proyecto_fichar\server\node_modules\connect-pg-simple\index.js:322:21) {
+  code: 'ECONNREFUSED',
+  [errors]: [
+    Error: connect ECONNREFUSED ::1:5433
+        at createConnectionError (node:net:1754:14)
+        at afterConnectMultiple (node:net:1784:16) {
+      errno: -4078,
+      code: 'ECONNREFUSED',
+      syscall: 'connect',
+      address: '::1',
+      port: 5433
+    },
+    Error: connect ECONNREFUSED 127.0.0.1:5433
+        at createConnectionError (node:net:1754:14)
+        at afterConnectMultiple (node:net:1784:16) {
+      errno: -4078,
+      code: 'ECONNREFUSED',
+      syscall: 'connect',
+      address: '127.0.0.1',
+      port: 5433
+    }
+  ]
+}
+Failed to prune sessions: AggregateError [ECONNREFUSED]: 
+    at C:\Users\JaimeCamineroCouchei\OneDrive - Search Engine Business SL\Escritorio\Proyecto_fichar\server\node_modules\pg-pool\index.js:45:11
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async PGStore._asyncQuery (C:\Users\JaimeCamineroCouchei\OneDrive - Search Engine Business SL\Escritorio\Proyecto_fichar\server\node_modules\connect-pg-simple\index.js:322:21) {
+  code: 'ECONNREFUSED',
+  [errors]: [
+    Error: connect ECONNREFUSED ::1:5433
+        at createConnectionError (node:net:1754:14)
+        at afterConnectMultiple (node:net:1784:16) {
+      errno: -4078,
+      code: 'ECONNREFUSED',
+      syscall: 'connect',
+      address: '::1',
+      port: 5433
+    },
+    Error: connect ECONNREFUSED 127.0.0.1:5433
+        at createConnectionError (node:net:1754:14)
+        at afterConnectMultiple (node:net:1784:16) {
+      errno: -4078,
+      code: 'ECONNREFUSED',
+      syscall: 'connect',
+      address: '127.0.0.1',
+      port: 5433
+    }
+  ]
+}
+Failed to prune sessions: AggregateError [ECONNREFUSED]: 
+    at C:\Users\JaimeCamineroCouchei\OneDrive - Search Engine Business SL\Escritorio\Proyecto_fichar\server\node_modules\pg-pool\index.js:45:11
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async PGStore._asyncQuery (C:\Users\JaimeCamineroCouchei\OneDrive - Search Engine Business SL\Escritorio\Proyecto_fichar\server\node_modules\connect-pg-simple\index.js:322:21) {
+  code: 'ECONNREFUSED',
+  [errors]: [
+    Error: connect ECONNREFUSED ::1:5433
+        at createConnectionError (node:net:1754:14)
+        at afterConnectMultiple (node:net:1784:16) {
+      errno: -4078,
+      code: 'ECONNREFUSED',
+      syscall: 'connect',
+      address: '::1',
+      port: 5433
+    },
+    Error: connect ECONNREFUSED 127.0.0.1:5433
+        at createConnectionError (node:net:1754:14)
+        at afterConnectMultiple (node:net:1784:16) {
+      errno: -4078,
+      code: 'ECONNREFUSED',
+      syscall: 'connect',
+      address: '127.0.0.1',
+      port: 5433
+    }
+  ]
+}
+Failed to prune sessions: AggregateError [ECONNREFUSED]: 
+    at C:\Users\JaimeCamineroCouchei\OneDrive - Search Engine Business SL\Escritorio\Proyecto_fichar\server\node_modules\pg-pool\index.js:45:11
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async PGStore._asyncQuery (C:\Users\JaimeCamineroCouchei\OneDrive - Search Engine Business SL\Escritorio\Proyecto_fichar\server\node_modules\connect-pg-simple\index.js:322:21) {
+  code: 'ECONNREFUSED',
+  [errors]: [
+    Error: connect ECONNREFUSED ::1:5433
+        at createConnectionError (node:net:1754:14)
+        at afterConnectMultiple (node:net:1784:16) {
+      errno: -4078,
+      code: 'ECONNREFUSED',
+      syscall: 'connect',
+      address: '::1',
+      port: 5433
+    },
+    Error: connect ECONNREFUSED 127.0.0.1:5433
+        at createConnectionError (node:net:1754:14)
+        at afterConnectMultiple (node:net:1784:16) {
+      errno: -4078,
+      code: 'ECONNREFUSED',
+      syscall: 'connect',
+      address: '127.0.0.1',
+      port: 5433
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "name": "fichaje-digital",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sistema de control horario (fichaje digital) conforme a la normativa española",
+  "scripts": {
+    "setup": "npm --prefix server install && npm --prefix client install",
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "migrate": "npm --prefix server run migrate",
+    "seed": "npm --prefix server run seed",
+    "build": "npm --prefix client run build",
+    "start": "npm --prefix server run start",
+    "smoke": "npm --prefix server run smoke"
+  }
+}
