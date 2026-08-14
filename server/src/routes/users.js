@@ -4,7 +4,8 @@ import { query, withTransaction } from '../db/pool.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { validate, emailSchema, nifRegex } from '../middleware/validate.js';
 import { generateToken, sha256 } from '../utils/crypto.js';
-import { sendInviteEmail } from '../services/email.js';
+import { sendInviteEmail, sendPasswordResetEmail, verifySmtp } from '../services/email.js';
+import { issuePasswordReset } from './auth.js';
 import { audit } from '../services/audit.js';
 import { config } from '../config.js';
 
@@ -107,8 +108,9 @@ usersRouter.post('/', validate(employeeSchema), async (req, res, next) => {
       return { userId: uid, orgName: orgRes.rows[0].name, inviteUrl: url };
     });
 
-    await sendInviteEmail({ to: email, orgName, inviteUrl });
-    res.status(201).json({ ok: true, userId });
+    // El alta ya está confirmada en BD: si el correo falla se informa, no se rompe.
+    const mail = await sendInviteEmail({ to: email, orgName, inviteUrl });
+    res.status(201).json({ ok: true, userId, emailSent: mail.sent, emailMode: mail.dev ? 'dev-log' : 'smtp' });
   } catch (err) {
     if (err.code === '23505') {
       return res.status(409).json({ error: 'Ya existe un usuario con ese email' });
@@ -118,7 +120,11 @@ usersRouter.post('/', validate(employeeSchema), async (req, res, next) => {
 });
 
 // ---------- Actualizar datos de empleado ----------
-const updateSchema = employeeSchema.partial().omit({ email: true, orgId: true });
+const updateSchema = employeeSchema
+  .partial()
+  .omit({ email: true, orgId: true })
+  // Solo entre 'employee' y 'admin': 'superadmin' no se concede desde aquí nunca.
+  .extend({ role: z.enum(['employee', 'admin']).optional() });
 
 usersRouter.put('/:id', validate(updateSchema), async (req, res, next) => {
   try {
@@ -138,17 +144,32 @@ usersRouter.put('/:id', validate(updateSchema), async (req, res, next) => {
         err.statusCode = 403;
         throw err;
       }
+      // Un superadmin no tiene organización: sus datos no se editan por esta vía.
+      if (target.role === 'superadmin') {
+        const err = new Error('La cuenta de superadministración no se edita desde aquí');
+        err.statusCode = 403;
+        throw err;
+      }
+      // Nadie cambia su propio rol: evita que el único admin de una org se degrade
+      // a empleado y deje la organización sin quien la gestione.
+      if (req.body.role && targetId === req.currentUser.id) {
+        const err = new Error('No puedes cambiar tu propio rol');
+        err.statusCode = 400;
+        throw err;
+      }
 
       const fields = {
         full_name: req.body.fullName ?? target.full_name,
         nif_nie: req.body.nifNie ?? target.nif_nie,
         contract_type: req.body.contractType ?? target.contract_type,
         weekly_hours: req.body.weeklyHours ?? target.weekly_hours,
+        role: req.body.role ?? target.role,
       };
       await client.query(
-        `UPDATE users SET full_name=$1, nif_nie=$2, contract_type=$3, weekly_hours=$4, updated_at=NOW()
-         WHERE id=$5`,
-        [fields.full_name, fields.nif_nie, fields.contract_type, fields.weekly_hours, targetId]
+        `UPDATE users SET full_name=$1, nif_nie=$2, contract_type=$3, weekly_hours=$4, role=$5,
+                          updated_at=NOW()
+         WHERE id=$6`,
+        [fields.full_name, fields.nif_nie, fields.contract_type, fields.weekly_hours, fields.role, targetId]
       );
 
       await audit(client, {
@@ -163,12 +184,14 @@ usersRouter.put('/:id', validate(updateSchema), async (req, res, next) => {
           nifNie: target.nif_nie,
           contractType: target.contract_type,
           weeklyHours: Number(target.weekly_hours),
+          role: target.role,
         },
         newValue: {
           fullName: fields.full_name,
           nifNie: fields.nif_nie,
           contractType: fields.contract_type,
           weeklyHours: Number(fields.weekly_hours),
+          role: fields.role,
         },
         reason: 'Actualización de datos del empleado',
       });
@@ -225,6 +248,125 @@ usersRouter.post('/:id/disable', async (req, res, next) => {
   }
 });
 
+// ---------- Reactivar empleado ----------
+// Una baja debe ser reversible: reincorporaciones, bajas por error, contratos
+// que se retoman. Sin esto, deshabilitar a alguien era irreversible.
+usersRouter.post('/:id/enable', async (req, res, next) => {
+  try {
+    const targetId = Number(req.params.id);
+    if (!Number.isInteger(targetId)) return res.status(400).json({ error: 'ID no válido' });
+
+    const status = await withTransaction(async (client) => {
+      const { rows } = await client.query(
+        'SELECT org_id, status, password_hash, role FROM users WHERE id = $1 FOR UPDATE',
+        [targetId]
+      );
+      const target = rows[0];
+      if (!target) {
+        const err = new Error('Usuario no encontrado');
+        err.statusCode = 404;
+        throw err;
+      }
+      if (req.currentUser.role === 'admin' && target.org_id !== req.currentUser.org_id) {
+        const err = new Error('No puedes reactivar usuarios de otra organización');
+        err.statusCode = 403;
+        throw err;
+      }
+      if (target.status !== 'disabled') {
+        const err = new Error('El usuario no está deshabilitado');
+        err.statusCode = 400;
+        throw err;
+      }
+
+      // Si nunca llegó a definir contraseña, vuelve a 'invited' para que la fije.
+      const newStatus = target.password_hash ? 'active' : 'invited';
+      await client.query('UPDATE users SET status = $1, updated_at = NOW() WHERE id = $2', [
+        newStatus,
+        targetId,
+      ]);
+
+      await audit(client, {
+        orgId: target.org_id,
+        actorUserId: req.currentUser.id,
+        targetUserId: targetId,
+        action: 'user_enable',
+        entity: 'user',
+        entityId: targetId,
+        oldValue: { status: 'disabled' },
+        newValue: { status: newStatus },
+        reason: 'Reactivación de empleado',
+      });
+
+      return newStatus;
+    });
+
+    res.json({ ok: true, status });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------- Restablecer contraseña de un empleado (iniciado por el admin) ----------
+// Complementa el reenvío de invitación: éste sirve para cuentas YA activas cuya
+// persona ha olvidado la contraseña. El admin nunca ve ni fija la contraseña: se
+// envía un enlace de un solo uso al correo de la persona.
+usersRouter.post('/:id/reset-password', async (req, res, next) => {
+  try {
+    const targetId = Number(req.params.id);
+    if (!Number.isInteger(targetId)) return res.status(400).json({ error: 'ID no válido' });
+
+    const { email, token } = await withTransaction(async (client) => {
+      const { rows } = await client.query(
+        'SELECT email, status, org_id, role FROM users WHERE id = $1 FOR UPDATE',
+        [targetId]
+      );
+      const target = rows[0];
+      if (!target) {
+        const err = new Error('Usuario no encontrado');
+        err.statusCode = 404;
+        throw err;
+      }
+      if (req.currentUser.role === 'admin' && target.org_id !== req.currentUser.org_id) {
+        const err = new Error('No puedes gestionar usuarios de otra organización');
+        err.statusCode = 403;
+        throw err;
+      }
+      if (target.status !== 'active') {
+        const err = new Error(
+          target.status === 'invited'
+            ? 'La cuenta aún no está activa: usa «Reenviar invitación»'
+            : 'La cuenta está deshabilitada: reactívala antes de restablecer la contraseña'
+        );
+        err.statusCode = 400;
+        throw err;
+      }
+
+      const { token: t } = await issuePasswordReset(targetId, req.currentUser.id, client);
+
+      await audit(client, {
+        orgId: target.org_id,
+        actorUserId: req.currentUser.id,
+        targetUserId: targetId,
+        action: 'password_reset_issued',
+        entity: 'user',
+        entityId: targetId,
+        reason: 'Restablecimiento de contraseña solicitado por la administración',
+      });
+
+      return { email: target.email, token: t };
+    });
+
+    const mail = await sendPasswordResetEmail({
+      to: email,
+      resetUrl: `${config.appBaseUrl}/restablecer?token=${token}`,
+      byAdmin: true,
+    });
+    res.json({ ok: true, emailSent: mail.sent, emailMode: mail.dev ? 'dev-log' : 'smtp' });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // ---------- Reenviar invitación ----------
 usersRouter.post('/:id/resend-invite', async (req, res, next) => {
   try {
@@ -274,8 +416,19 @@ usersRouter.post('/:id/resend-invite', async (req, res, next) => {
       return { email: target.email, orgName: target.org_name, inviteUrl: url };
     });
 
-    await sendInviteEmail({ to: email, orgName, inviteUrl });
-    res.json({ ok: true });
+    const mail = await sendInviteEmail({ to: email, orgName, inviteUrl });
+    res.json({ ok: true, emailSent: mail.sent, emailMode: mail.dev ? 'dev-log' : 'smtp' });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------- Diagnóstico del envío de correo ----------
+// Permite comprobar desde el panel si el SMTP está bien configurado sin tener que
+// dar de alta a un empleado real para verlo.
+usersRouter.get('/email-status', async (req, res, next) => {
+  try {
+    res.json(await verifySmtp());
   } catch (err) {
     next(err);
   }

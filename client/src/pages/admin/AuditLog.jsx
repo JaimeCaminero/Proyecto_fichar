@@ -1,96 +1,179 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../../api/client.js';
-import { useAuth } from '../../context/AuthContext.jsx';
+import { useOrgScope } from '../../hooks/useOrgScope.js';
+import OrgPicker from '../../components/OrgPicker.jsx';
+import { Alert, EmptyRow, Field, PageHead } from '../../components/Ui.jsx';
+import { IconShield } from '../../components/Icons.jsx';
 
-const ACTION_LABEL = {
-  correction_add: 'Subsanación de fichaje',
-  user_create: 'Alta de usuario',
-  user_update: 'Actualización de usuario',
-  user_disable: 'Baja de usuario',
-  user_activate: 'Activación de cuenta',
-  invite_resend: 'Reenvío de invitación',
-  org_create: 'Alta de organización',
-  report_generate: 'Generación de informe',
+const ACTION = {
+  correction_add:        { label: 'Subsanación de fichaje', pill: 'correction' },
+  user_create:           { label: 'Alta de usuario', pill: 'active' },
+  user_update:           { label: 'Actualización de usuario', pill: 'neutral' },
+  user_disable:          { label: 'Baja de usuario', pill: 'danger' },
+  user_enable:           { label: 'Reactivación de usuario', pill: 'active' },
+  user_activate:         { label: 'Activación de cuenta', pill: 'active' },
+  invite_resend:         { label: 'Reenvío de invitación', pill: 'neutral' },
+  password_reset:        { label: 'Contraseña restablecida', pill: 'invited' },
+  password_reset_issued: { label: 'Enlace de restablecimiento enviado', pill: 'invited' },
+  org_create:            { label: 'Alta de organización', pill: 'active' },
+  org_update:            { label: 'Actualización de organización', pill: 'neutral' },
+  report_generate:       { label: 'Generación de informe', pill: 'web' },
 };
 
+const fmtDateTime = (iso) =>
+  new Date(iso).toLocaleString('es-ES', {
+    day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+  });
+
+/** Resumen legible del cambio, según el tipo de acción. */
+function Detail({ log }) {
+  if (log.action === 'correction_add' && log.newValue) {
+    return (
+      <>
+        Nuevo marcaje: <strong>{log.newValue.type}</strong> a las{' '}
+        {fmtDateTime(log.newValue.eventTime)}
+        {log.oldValue && (
+          <> · sustituye al asiento #{log.oldValue.id} ({fmtDateTime(log.oldValue.eventTime)})</>
+        )}
+      </>
+    );
+  }
+
+  // Cambios de campos: se listan solo los que realmente variaron.
+  if (log.oldValue && log.newValue) {
+    const changed = Object.keys(log.newValue).filter(
+      (k) => String(log.oldValue[k]) !== String(log.newValue[k])
+    );
+    if (changed.length === 0) return <>—</>;
+    return (
+      <>
+        {changed.map((k) => (
+          <div key={k}>
+            {k}: <s>{String(log.oldValue[k] ?? '—')}</s> → <strong>{String(log.newValue[k] ?? '—')}</strong>
+          </div>
+        ))}
+      </>
+    );
+  }
+
+  if (log.action === 'report_generate' && log.newValue) {
+    return <>Periodo {log.newValue.month} en {String(log.newValue.format).toUpperCase()}</>;
+  }
+  return <>—</>;
+}
+
 export default function AuditLog() {
-  const { user } = useAuth();
-  const isSuper = user?.role === 'superadmin';
-  const [orgs, setOrgs] = useState([]);
-  const [orgId, setOrgId] = useState('');
+  const scope = useOrgScope();
   const [logs, setLogs] = useState([]);
+  const [filter, setFilter] = useState('');
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    if (isSuper) {
-      api('GET', '/api/orgs').then((r) => {
-        setOrgs(r.organizations);
-        if (r.organizations[0]) setOrgId(String(r.organizations[0].id));
-      }).catch((e) => setError(e.message));
-    }
-  }, [isSuper]);
-
   const load = useCallback(async () => {
+    if (!scope.ready) return;
     try {
-      const qs = isSuper && orgId ? `?orgId=${orgId}` : '';
-      const r = await api('GET', `/api/corrections/audit${qs}`);
+      const r = await api('GET', `/api/corrections/audit${scope.qs}`);
       setLogs(r.logs);
+      setError('');
     } catch (err) {
       setError(err.message);
     }
-  }, [isSuper, orgId]);
+  }, [scope.ready, scope.qs]);
 
   useEffect(() => { load(); }, [load]);
 
+  const visible = useMemo(
+    () => (filter ? logs.filter((l) => l.action === filter) : logs),
+    [logs, filter]
+  );
+
+  // Solo se ofrecen en el filtro las acciones que este registro contiene.
+  const presentActions = useMemo(
+    () => [...new Set(logs.map((l) => l.action))].sort(),
+    [logs]
+  );
+
   return (
-    <div className="card">
-      <h2>Registro de auditoría</h2>
-      <p className="muted">
-        Trazabilidad completa de las acciones sensibles. Este registro también es inalterable.
-      </p>
-      {isSuper && (
-        <div className="form-group" style={{ maxWidth: 400 }}>
-          <label>Organización</label>
-          <select value={orgId} onChange={(e) => setOrgId(e.target.value)}>
-            {orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-          </select>
+    <>
+      <PageHead
+        title="Auditoría"
+        description="Rastro de todas las acciones sensibles: quién las hizo, sobre quién, cuándo y por qué. Este registro también es inalterable a nivel de base de datos."
+      />
+
+      <OrgPicker scope={scope} />
+
+      <div className="stack">
+        {error && <Alert kind="error">{error}</Alert>}
+
+        <div className="card card--flush">
+          <div className="card__head">
+            <div>
+              <div className="card__title">Movimientos</div>
+              <p className="card__desc">
+                {logs.length >= 500
+                  ? 'Se muestran los 500 más recientes.'
+                  : `${logs.length} ${logs.length === 1 ? 'movimiento' : 'movimientos'} registrados.`}
+              </p>
+            </div>
+            <div style={{ minWidth: 230 }}>
+              <Field label="Filtrar por acción" htmlFor="a-filter">
+                <select id="a-filter" value={filter} onChange={(e) => setFilter(e.target.value)}>
+                  <option value="">Todas las acciones</option>
+                  {presentActions.map((a) => (
+                    <option key={a} value={a}>{ACTION[a]?.label ?? a}</option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+          </div>
+          <div className="card__body">
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Fecha</th>
+                    <th>Acción</th>
+                    <th>Autor</th>
+                    <th>Afecta a</th>
+                    <th>Motivo</th>
+                    <th>Detalle</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visible.length === 0 && (
+                    <EmptyRow
+                      colSpan={6}
+                      icon={IconShield}
+                      title={filter ? 'Ningún movimiento de ese tipo' : 'Sin movimientos todavía'}
+                    >
+                      {filter
+                        ? 'Prueba a quitar el filtro para ver el resto del historial.'
+                        : 'Aquí se irá anotando cada alta, baja, subsanación e informe generado.'}
+                    </EmptyRow>
+                  )}
+                  {visible.map((l) => (
+                    <tr key={l.id}>
+                      <td className="time muted small" style={{ whiteSpace: 'nowrap' }}>
+                        {fmtDateTime(l.createdAt)}
+                      </td>
+                      <td>
+                        <span className={`pill pill--${ACTION[l.action]?.pill ?? 'neutral'}`}>
+                          {ACTION[l.action]?.label ?? l.action}
+                        </span>
+                      </td>
+                      <td>{l.actorName || '—'}</td>
+                      <td>{l.targetName || '—'}</td>
+                      <td className="small">{l.reason || '—'}</td>
+                      <td className="muted small" style={{ maxWidth: 300 }}>
+                        <Detail log={l} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
-      )}
-      {error && <div className="alert error">{error}</div>}
-      <table className="data">
-        <thead>
-          <tr>
-            <th>Fecha</th><th>Acción</th><th>Realizada por</th>
-            <th>Sobre</th><th>Motivo</th><th>Detalle</th>
-          </tr>
-        </thead>
-        <tbody>
-          {logs.length === 0 && (
-            <tr><td colSpan="6" className="muted">Sin movimientos</td></tr>
-          )}
-          {logs.map((l) => (
-            <tr key={l.id}>
-              <td className="mono">{new Date(l.createdAt).toLocaleString('es-ES')}</td>
-              <td>{ACTION_LABEL[l.action] || l.action}</td>
-              <td>{l.actorName || '—'}</td>
-              <td>{l.targetName || '—'}</td>
-              <td>{l.reason || '—'}</td>
-              <td className="muted" style={{ maxWidth: 260 }}>
-                {l.action === 'correction_add' && l.newValue && (
-                  <small>
-                    Nuevo: {l.newValue.type} a las{' '}
-                    {new Date(l.newValue.eventTime).toLocaleString('es-ES')}
-                    {l.oldValue && (
-                      <> · Sustituye al evento #{l.oldValue.id} ({l.oldValue.type},{' '}
-                      {new Date(l.oldValue.eventTime).toLocaleString('es-ES')})</>
-                    )}
-                  </small>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+      </div>
+    </>
   );
 }

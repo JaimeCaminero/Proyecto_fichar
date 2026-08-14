@@ -6,3 +6,5 @@ dist/
 coverage/
 uploads/
 deploy/data/
+*.err
+server/verify.*

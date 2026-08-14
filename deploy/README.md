@@ -33,17 +33,47 @@
 
 ## Copias de seguridad (retención 4 años — obligatorio por ley)
 
-Los registros deben conservarse 4 años. Programa un dump diario con cron:
+**Ya están automatizadas.** El servicio `backup` del compose hace un volcado
+comprimido cada noche (03:30 UTC por defecto), comprueba que no esté corrupto y
+borra los de más de 1500 días (≈ 4 años + un mes de margen). No hay que montar
+ningún cron en el VPS.
+
+Se configuran en `deploy/.env`:
 
 ```bash
-# /etc/cron.d/fichaje-backup  (todos los días a las 03:30)
-30 3 * * * root cd /ruta/deploy && docker compose exec -T db \
-  pg_dump -U fichaje fichaje | gzip > backups/fichaje_$(date +\%Y\%m\%d).sql.gz
+BACKUP_AT=03:30              # hora del volcado (UTC)
+BACKUP_RETENTION_DAYS=1500   # ~4 años y un mes
 ```
 
-- Conserva los dumps al menos **4 años** y, idealmente, réplicalos fuera del VPS.
-- Prueba la restauración periódicamente:
-  `gunzip -c backup.sql.gz | docker compose exec -T db psql -U fichaje fichaje`
+Comprobaciones:
+
+```bash
+docker compose logs backup      # ver los volcados y su resultado
+ls -lh backups/                 # los ficheros fichaje_AAAAMMDD_HHMMSS.sql.gz
+docker compose run --rm backup sh /usr/local/bin/backup.sh   # forzar uno ahora
+```
+
+> **Esto no sustituye a una copia externa.** Los volcados viven en el mismo VPS:
+> protegen de un borrado accidental o de la corrupción de la base, no de perder
+> el servidor. Replica `deploy/backups/` fuera (rsync, S3, Backblaze…) y prueba
+> la restauración al menos una vez:
+>
+> ```bash
+> gunzip -c backups/fichaje_XXXX.sql.gz | docker compose exec -T db psql -U fichaje fichaje
+> ```
+
+## Antes de abrir al público
+
+1. **Genera el `SESSION_SECRET`** (la app se niega a arrancar en producción con un
+   valor de ejemplo):
+   ```bash
+   node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+   ```
+2. **Configura el SMTP.** Sin él no salen las invitaciones ni los enlaces de
+   restablecimiento de contraseña, y en producción la app tampoco arranca.
+   Compruébalo desde el panel de administración: la pantalla de Empleados avisa
+   en rojo si el correo no está operativo.
+3. **Aplica las migraciones** (`docker compose exec app node src/db/migrate.js`).
 
 ## Notas de seguridad
 

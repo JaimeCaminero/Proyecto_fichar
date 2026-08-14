@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../api/client.js';
+import { Alert, EmptyRow, Field, Modal, PageHead } from '../../components/Ui.jsx';
+import { IconBuilding, IconCheck, IconEdit, IconMail } from '../../components/Icons.jsx';
 
 const emptyForm = {
   name: '', legalName: '', cif: '', ccc: '', adminEmail: '', adminName: '', adminNif: '',
@@ -8,6 +10,7 @@ const emptyForm = {
 export default function Organizations() {
   const [orgs, setOrgs] = useState([]);
   const [form, setForm] = useState(emptyForm);
+  const [editing, setEditing] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -25,84 +28,221 @@ export default function Organizations() {
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
-  async function onSubmit(e) {
-    e.preventDefault();
-    setError(''); setNotice(''); setBusy(true);
+  async function run(fn, successMsg) {
+    setError('');
+    setNotice('');
+    setBusy(true);
     try {
-      await api('POST', '/api/orgs', form);
-      setNotice('Organización creada. Se ha enviado la invitación al administrador.');
-      setForm(emptyForm);
+      const result = await fn();
+      if (successMsg) {
+        setNotice(
+          result?.emailSent === false && result?.emailMode !== 'dev-log'
+            ? `${successMsg} Aviso: el correo NO ha salido (revisa la configuración SMTP).`
+            : successMsg
+        );
+      }
       await load();
+      return result;
     } catch (err) {
       setError(err.details?.[0]?.message || err.message);
+      return null;
     } finally {
       setBusy(false);
     }
   }
 
+  async function onCreate(e) {
+    e.preventDefault();
+    const r = await run(
+      () => api('POST', '/api/orgs', form),
+      'Organización creada. Se ha enviado la invitación a su administrador.'
+    );
+    if (r) setForm(emptyForm);
+  }
+
+  async function onSaveEdit(e) {
+    e.preventDefault();
+    const { id, name, legalName, cif, ccc } = editing;
+    const r = await run(
+      () => api('PUT', `/api/orgs/${id}`, { name, legalName, cif, ccc }),
+      'Datos de la organización actualizados.'
+    );
+    if (r) setEditing(null);
+  }
+
   return (
     <>
-      <div className="card">
-        <h2>Alta de organización</h2>
-        {error && <div className="alert error">{error}</div>}
-        {notice && <div className="alert success">{notice}</div>}
-        <form onSubmit={onSubmit}>
-          <div className="grid-2">
-            <div className="form-group">
-              <label>Nombre comercial *</label>
-              <input required value={form.name} onChange={set('name')} />
-            </div>
-            <div className="form-group">
-              <label>Razón social *</label>
-              <input required value={form.legalName} onChange={set('legalName')} />
-            </div>
-            <div className="form-group">
-              <label>CIF *</label>
-              <input required placeholder="B12345678" value={form.cif} onChange={set('cif')} />
-            </div>
-            <div className="form-group">
-              <label>Código Cuenta de Cotización</label>
-              <input value={form.ccc} onChange={set('ccc')} />
+      <PageHead
+        title="Organizaciones"
+        description="Cada organización es una empresa con su propia plantilla y sus propios registros, aislados del resto. Al crearla se invita a su administrador, que a partir de ahí gestiona a su equipo."
+      />
+
+      <div className="stack">
+        {error && <Alert kind="error">{error}</Alert>}
+        {notice && <Alert kind="success">{notice}</Alert>}
+
+        <div className="card">
+          <div className="card__head">
+            <div>
+              <div className="card__title">Alta de organización</div>
+              <p className="card__desc">
+                La razón social, el CIF y el CCC se imprimen en todos los informes para la Inspección.
+              </p>
             </div>
           </div>
-          <h2 style={{ marginTop: '1rem' }}>Administrador de la organización</h2>
-          <div className="grid-2">
-            <div className="form-group">
-              <label>Nombre completo *</label>
-              <input required value={form.adminName} onChange={set('adminName')} />
-            </div>
-            <div className="form-group">
-              <label>Email * (recibirá la invitación)</label>
-              <input required type="email" value={form.adminEmail} onChange={set('adminEmail')} />
-            </div>
-            <div className="form-group">
-              <label>NIF/NIE</label>
-              <input value={form.adminNif} onChange={set('adminNif')} />
+          <div className="card__body">
+            <form onSubmit={onCreate} noValidate>
+              <div className="form-grid">
+                <Field label="Nombre comercial" required htmlFor="o-name">
+                  <input id="o-name" required value={form.name} onChange={set('name')} />
+                </Field>
+                <Field label="Razón social" required htmlFor="o-legal">
+                  <input id="o-legal" required value={form.legalName} onChange={set('legalName')} />
+                </Field>
+                <Field label="CIF" required htmlFor="o-cif" hint="Letra + 7 dígitos + dígito o letra de control.">
+                  <input id="o-cif" required placeholder="B12345678" value={form.cif} onChange={set('cif')} />
+                </Field>
+                <Field label="Código de Cuenta de Cotización" htmlFor="o-ccc">
+                  <input id="o-ccc" value={form.ccc} onChange={set('ccc')} />
+                </Field>
+              </div>
+
+              <h3 style={{ margin: '1.5rem 0 0.75rem' }}>Administrador de la organización</h3>
+              <div className="form-grid">
+                <Field label="Nombre y apellidos" required htmlFor="o-admin">
+                  <input id="o-admin" required value={form.adminName} onChange={set('adminName')} />
+                </Field>
+                <Field label="Correo electrónico" required htmlFor="o-email" hint="Ahí recibirá la invitación.">
+                  <input id="o-email" type="email" required value={form.adminEmail} onChange={set('adminEmail')} />
+                </Field>
+                <Field label="NIF / NIE" htmlFor="o-anif">
+                  <input id="o-anif" value={form.adminNif} onChange={set('adminNif')} />
+                </Field>
+              </div>
+
+              <div className="row row--end" style={{ marginTop: '1.1rem' }}>
+                <button className="btn" disabled={busy}>
+                  {busy && <span className="spinner" />}
+                  <IconMail size={16} />
+                  Crear e invitar al administrador
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <div className="card card--flush">
+          <div className="card__head">
+            <div>
+              <div className="card__title">Organizaciones registradas</div>
+              <p className="card__desc">{orgs.length} en total.</p>
             </div>
           </div>
-          <button className="btn" disabled={busy}>{busy ? 'Creando…' : 'Crear organización'}</button>
-        </form>
+          <div className="card__body">
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Organización</th>
+                    <th>CIF</th>
+                    <th>CCC</th>
+                    <th className="num">Personas</th>
+                    <th>Alta</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {orgs.length === 0 && (
+                    <EmptyRow colSpan={6} icon={IconBuilding} title="Sin organizaciones">
+                      Crea la primera con el formulario de arriba.
+                    </EmptyRow>
+                  )}
+                  {orgs.map((o) => (
+                    <tr key={o.id}>
+                      <td>
+                        <div className="strong">{o.name}</div>
+                        <div className="muted small">{o.legalName}</div>
+                      </td>
+                      <td className="time">{o.cif}</td>
+                      <td className="time muted">{o.ccc || '—'}</td>
+                      <td className="num">{o.userCount}</td>
+                      <td className="muted small">
+                        {new Date(o.createdAt).toLocaleDateString('es-ES', {
+                          day: '2-digit', month: 'short', year: 'numeric',
+                        })}
+                      </td>
+                      <td>
+                        <div className="cell-actions">
+                          <button className="btn btn--secondary btn--sm" onClick={() => setEditing({ ...o })}>
+                            <IconEdit size={14} />
+                            Editar
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
       </div>
 
-      <div className="card">
-        <h2>Organizaciones registradas</h2>
-        <table className="data">
-          <thead>
-            <tr><th>Nombre</th><th>Razón social</th><th>CIF</th><th>Usuarios</th><th>Alta</th></tr>
-          </thead>
-          <tbody>
-            {orgs.map((o) => (
-              <tr key={o.id}>
-                <td>{o.name}</td>
-                <td>{o.legalName}</td>
-                <td className="mono">{o.cif}</td>
-                <td>{o.userCount}</td>
-                <td>{new Date(o.createdAt).toLocaleDateString('es-ES')}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {editing && (
+        <Modal title={`Editar ${editing.name}`} onClose={() => setEditing(null)}>
+          <form onSubmit={onSaveEdit} noValidate>
+            <div className="card__body">
+              <p className="muted small" style={{ marginBottom: '1rem' }}>
+                Estos datos encabezan cada informe entregado a la Inspección. El cambio queda
+                registrado en la auditoría con los valores anterior y nuevo.
+              </p>
+              <div className="form-grid">
+                <Field label="Nombre comercial" required htmlFor="eo-name" full>
+                  <input
+                    id="eo-name"
+                    required
+                    value={editing.name}
+                    onChange={(e) => setEditing((s) => ({ ...s, name: e.target.value }))}
+                  />
+                </Field>
+                <Field label="Razón social" required htmlFor="eo-legal" full>
+                  <input
+                    id="eo-legal"
+                    required
+                    value={editing.legalName}
+                    onChange={(e) => setEditing((s) => ({ ...s, legalName: e.target.value }))}
+                  />
+                </Field>
+                <Field label="CIF" required htmlFor="eo-cif">
+                  <input
+                    id="eo-cif"
+                    required
+                    value={editing.cif}
+                    onChange={(e) => setEditing((s) => ({ ...s, cif: e.target.value }))}
+                  />
+                </Field>
+                <Field label="Código de Cuenta de Cotización" htmlFor="eo-ccc">
+                  <input
+                    id="eo-ccc"
+                    value={editing.ccc || ''}
+                    onChange={(e) => setEditing((s) => ({ ...s, ccc: e.target.value }))}
+                  />
+                </Field>
+              </div>
+            </div>
+            <div className="card__foot row row--end">
+              <button type="button" className="btn btn--secondary" onClick={() => setEditing(null)}>
+                Cancelar
+              </button>
+              <button className="btn" disabled={busy}>
+                {busy && <span className="spinner" />}
+                <IconCheck size={16} />
+                Guardar cambios
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </>
   );
 }

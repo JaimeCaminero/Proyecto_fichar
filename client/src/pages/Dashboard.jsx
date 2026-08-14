@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api/client.js';
 import Layout from '../components/Layout.jsx';
+import PunchCard from '../components/PunchCard.jsx';
+import { Alert, EmptyRow, PageHead } from '../components/Ui.jsx';
+import { IconClock, IconDownload, IconHistory } from '../components/Icons.jsx';
+import { formatTimeES, madridDayKey } from '../utils/time.js';
 
 const TYPE_LABEL = {
   in: 'Entrada',
@@ -9,16 +13,16 @@ const TYPE_LABEL = {
   out: 'Salida',
 };
 
-const STATE_LABEL = { out: 'Fuera de jornada', working: 'Trabajando', paused: 'En descanso' };
-
-function fmtTime(iso) {
-  return new Intl.DateTimeFormat('es-ES', {
-    hour: '2-digit', minute: '2-digit', second: '2-digit',
-  }).format(new Date(iso));
+function fmtDayLong(dayKey) {
+  // dayKey es YYYY-MM-DD (día civil de Madrid): se formatea a mediodía para que
+  // ningún desplazamiento de zona lo mueva al día anterior.
+  return new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })
+    .format(new Date(`${dayKey}T12:00:00`));
 }
 
-function fmtDate(iso) {
-  return new Intl.DateTimeFormat('es-ES', { dateStyle: 'full' }).format(new Date(iso));
+function currentMonth() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
 export default function Dashboard() {
@@ -28,7 +32,10 @@ export default function Dashboard() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
-  const [now, setNow] = useState(new Date());
+  const [now, setNow] = useState(() => new Date());
+  // Desfase entre el reloj del equipo y la hora oficial del servidor, recalculado
+  // en cada carga: lo que se muestra en pantalla no depende del reloj local.
+  const [serverOffsetMs, setServerOffsetMs] = useState(0);
 
   const refresh = useCallback(async () => {
     try {
@@ -40,6 +47,7 @@ export default function Dashboard() {
       setStatus(st);
       setHistory(hi.events);
       setSummary(su);
+      setServerOffsetMs(new Date(st.serverTime).getTime() - Date.now());
       setError('');
     } catch (err) {
       setError(err.message);
@@ -55,9 +63,10 @@ export default function Dashboard() {
   async function punch(type) {
     setBusy(true);
     setNotice('');
+    setError('');
     try {
       const r = await api('POST', '/api/clock/punch', { type });
-      setNotice(`${TYPE_LABEL[type]} registrada a las ${fmtTime(r.event.eventTime)} (hora del servidor)`);
+      setNotice(`${TYPE_LABEL[type]} registrada a las ${formatTimeES(r.event.eventTime)}.`);
       await refresh();
     } catch (err) {
       setError(err.message);
@@ -66,112 +75,181 @@ export default function Dashboard() {
     }
   }
 
-  const a = status?.allowedActions || {};
+  function downloadMine(format) {
+    // GET no lleva CSRF; la cookie de sesión viaja igual y el servidor limita el
+    // informe a los datos de quien lo pide.
+    window.location.href = `/api/reports/mine?month=${currentMonth()}&format=${format}`;
+  }
+
+  const serverNow = new Date(now.getTime() + serverOffsetMs);
+  const days = summary?.days ?? [];
+  const today = days.find((d) => d.date === madridDayKey(serverNow));
+
+  // Referencia para los medidores diarios: la jornada más larga del mes, con un
+  // mínimo de 8 h para que un mes flojo no exagere las barras.
+  const maxDayMs = Math.max(8 * 3600000, ...days.map((d) => d.workedMs));
+  const balancePositive = (summary?.balanceMs ?? 0) >= 0;
 
   return (
-    <Layout title="Mi jornada">
-      <div className="card">
-        <div className="actions-row" style={{ justifyContent: 'space-between' }}>
-          <div>
-            <span className={`status-badge status-${status?.state || 'out'}`}>
-              {STATE_LABEL[status?.state] || '…'}
-            </span>
-            {status?.lastEvent && (
-              <span className="muted" style={{ marginLeft: '0.75rem' }}>
-                Último: {TYPE_LABEL[status.lastEvent.type]} — {fmtTime(status.lastEvent.eventTime)}
-              </span>
-            )}
-          </div>
-          <div className="mono" style={{ fontSize: '1.1rem' }}>
-            {now.toLocaleTimeString('es-ES')}
-          </div>
+    <Layout>
+      <PageHead
+        title="Mi jornada"
+        description="Tu registro personal de entradas, descansos y salidas. Solo tú y la administración de tu empresa podéis verlo."
+      />
+
+      {error && <div style={{ marginBottom: '1rem' }}><Alert kind="error">{error}</Alert></div>}
+      {notice && <div style={{ marginBottom: '1rem' }}><Alert kind="success">{notice}</Alert></div>}
+
+      <PunchCard
+        status={status}
+        today={today}
+        serverNow={serverNow}
+        busy={busy}
+        onPunch={punch}
+      />
+
+      <div className="stats" style={{ margin: '1.4rem 0' }}>
+        <div className="stat">
+          <span className="stat__label">Trabajado este mes</span>
+          <span className="stat__value">{summary?.totalWorked ?? '—'}</span>
+          <span className="stat__meta">{summary?.totalWorkedDecimal ?? 0} h en decimal</span>
         </div>
-        <p className="muted" style={{ marginBottom: 0 }}>
-          Los marcajes se registran con la hora oficial del servidor (UTC), no la de este equipo.
-        </p>
+        <div className="stat">
+          <span className="stat__label">Jornada prevista</span>
+          <span className="stat__value">{summary ? `${summary.expectedHours} h` : '—'}</span>
+          <span className="stat__meta">Según tu contrato, sin festivos</span>
+        </div>
+        <div className="stat">
+          <span className="stat__label">Balance</span>
+          <span className="stat__value">{summary?.balance ?? '—'}</span>
+          <span className={`stat__meta stat__meta--${balancePositive ? 'ok' : 'warn'}`}>
+            {balancePositive ? 'Por encima de lo previsto' : 'Por debajo de lo previsto'}
+          </span>
+        </div>
+        <div className="stat">
+          <span className="stat__label">Descansos del mes</span>
+          <span className="stat__value">{summary?.totalBreak ?? '—'}</span>
+          <span className="stat__meta">No cuentan como tiempo efectivo</span>
+        </div>
       </div>
 
-      {error && <div className="alert error">{error}</div>}
-      {notice && <div className="alert success">{notice}</div>}
-
-      <div className="card">
-        <h2>Registrar</h2>
-        <div className="clock-grid">
-          <button className="btn big btn-clock-in" disabled={busy || !a.in} onClick={() => punch('in')}>
-            Registrar entrada
-          </button>
-          <button className="btn big btn-pause" disabled={busy || !a.pause_start} onClick={() => punch('pause_start')}>
-            Iniciar descanso
-          </button>
-          <button className="btn big btn-pause-end" disabled={busy || !a.pause_end} onClick={() => punch('pause_end')}>
-            Fin de descanso
-          </button>
-          <button className="btn big btn-clock-out" disabled={busy || !a.out} onClick={() => punch('out')}>
-            Registrar salida
-          </button>
-        </div>
-      </div>
-
-      <div className="grid-2">
-        <div className="card">
-          <h2>Mi saldo del mes</h2>
-          {summary ? (
-            <>
-              <p style={{ fontSize: '1.6rem', margin: '0.4rem 0' }}>
-                <strong>{summary.totalWorked}</strong>{' '}
-                <span className="muted">trabajadas</span>
-              </p>
-              <p className="muted">
-                Previstas: {summary.expectedHours} h · Balance:{' '}
-                <strong style={{ color: summary.balanceMs >= 0 ? 'var(--success)' : 'var(--warning)' }}>
-                  {summary.balance}
-                </strong>
-              </p>
-              <table className="data">
+      <div className="grid-2 grid-2--wide">
+        <div className="card card--flush">
+          <div className="card__head">
+            <div>
+              <div className="card__title">Detalle del mes</div>
+              <p className="card__desc">Horas efectivas por jornada. Un turno de noche cuenta en su día de entrada.</p>
+            </div>
+          </div>
+          <div className="card__body">
+            <div className="table-wrap">
+              <table className="table">
                 <thead>
-                  <tr><th>Día</th><th>Trabajado</th><th>Descanso</th></tr>
+                  <tr>
+                    <th>Jornada</th>
+                    <th>Efectivas</th>
+                    <th style={{ width: '34%' }}>Reparto</th>
+                    <th>Descanso</th>
+                  </tr>
                 </thead>
                 <tbody>
-                  {summary.days.length === 0 && (
-                    <tr><td colSpan="3" className="muted">Sin registros este mes</td></tr>
+                  {days.length === 0 && (
+                    <EmptyRow
+                      colSpan={4}
+                      icon={IconClock}
+                      title="Aún no hay jornadas este mes"
+                    >
+                      En cuanto registres tu primera entrada aparecerá aquí el detalle diario.
+                    </EmptyRow>
                   )}
-                  {summary.days.map((d) => (
-                    <tr key={d.date}>
-                      <td>{d.date}</td>
-                      <td>{d.worked}{d.incomplete ? ' (sin cerrar)' : ''}</td>
-                      <td>{d.break}</td>
+                  {days.map((d) => (
+                    <tr key={d.date} className={d.incomplete || d.review ? 'is-flagged' : undefined}>
+                      <td>
+                        {fmtDayLong(d.date)}
+                        {d.incomplete && (
+                          <>
+                            {' '}
+                            <span className="pill pill--invited">sin cerrar</span>
+                          </>
+                        )}
+                        {!d.incomplete && d.review && (
+                          <>
+                            {' '}
+                            <span className="pill pill--invited">revisar</span>
+                          </>
+                        )}
+                      </td>
+                      <td className="time">{d.worked}</td>
+                      <td>
+                        <div className="meter" title={`${d.worked} efectivas`}>
+                          <div
+                            className={`meter__fill${d.workedMs > 9 * 3600000 ? ' meter__fill--over' : ''}`}
+                            style={{ width: `${Math.min(100, (d.workedMs / maxDayMs) * 100)}%` }}
+                          />
+                        </div>
+                      </td>
+                      <td className="time muted">{d.breakMs > 0 ? d.break : '—'}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-            </>
-          ) : <p className="muted">Cargando…</p>}
+            </div>
+          </div>
+          <div className="card__foot row row--between">
+            <span className="muted small">Puedes descargar tu propio registro del mes en curso.</span>
+            <span className="row">
+              <button className="btn btn--secondary btn--sm" onClick={() => downloadMine('pdf')}>
+                <IconDownload size={15} />
+                PDF
+              </button>
+              <button className="btn btn--secondary btn--sm" onClick={() => downloadMine('csv')}>
+                <IconDownload size={15} />
+                CSV
+              </button>
+            </span>
+          </div>
         </div>
 
-        <div className="card">
-          <h2>Mis últimos fichajes</h2>
-          <table className="data">
-            <thead>
-              <tr><th>Fecha</th><th>Hora</th><th>Evento</th><th>Origen</th></tr>
-            </thead>
-            <tbody>
-              {history.length === 0 && (
-                <tr><td colSpan="4" className="muted">Aún no tienes fichajes</td></tr>
-              )}
-              {history.slice(0, 20).map((ev) => (
-                <tr key={ev.id}>
-                  <td>{fmtDate(ev.eventTime)}</td>
-                  <td className="mono">{fmtTime(ev.eventTime)}</td>
-                  <td>{TYPE_LABEL[ev.type]}</td>
-                  <td>
-                    <span className={`badge ${ev.source}`}>
-                      {ev.source === 'correction' ? 'Subsanado' : 'Web'}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="card card--flush">
+          <div className="card__head">
+            <div>
+              <div className="card__title">Últimos marcajes</div>
+              <p className="card__desc">Los 20 más recientes, tal y como constan en el registro.</p>
+            </div>
+          </div>
+          <div className="card__body">
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Fecha</th>
+                    <th>Hora</th>
+                    <th>Marcaje</th>
+                    <th>Origen</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {history.length === 0 && (
+                    <EmptyRow colSpan={4} icon={IconHistory} title="Todavía no tienes marcajes">
+                      Aquí irá quedando constancia de cada entrada, descanso y salida.
+                    </EmptyRow>
+                  )}
+                  {history.slice(0, 20).map((ev) => (
+                    <tr key={ev.id}>
+                      <td className="muted small">{fmtDayLong(madridDayKey(new Date(ev.eventTime)))}</td>
+                      <td className="time">{formatTimeES(ev.eventTime)}</td>
+                      <td>{TYPE_LABEL[ev.type]}</td>
+                      <td>
+                        <span className={`pill pill--${ev.source}`}>
+                          {ev.source === 'correction' ? 'Subsanado' : 'Web'}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
       </div>
     </Layout>

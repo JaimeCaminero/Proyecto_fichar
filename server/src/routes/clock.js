@@ -8,7 +8,7 @@ import {
   canTransition,
   InvalidTransitionError,
 } from '../services/clockState.js';
-import { computeDay, groupByDay, msToHoursMinutes, msToDecimalHours } from '../services/timeCalc.js';
+import { dailyBreakdown, msToHoursMinutes, msToDecimalHours } from '../services/timeCalc.js';
 
 export const clockRouter = Router();
 
@@ -136,28 +136,39 @@ clockRouter.get('/summary', validate(historySchema, 'query'), async (req, res, n
     const now = new Date();
     const month = req.validatedQuery?.month || `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
 
+    // Margen de un día a cada lado: un turno de noche empieza el último día del
+    // mes y cierra ya en el siguiente (y al revés). Sin el margen se perdería el
+    // marcaje de salida y la jornada contaría 0 horas.
     const { rows } = await query(
       `SELECT type, event_time FROM clock_events
        WHERE user_id = $1
-         AND event_time >= ($2::date) AND event_time < (($2::date) + INTERVAL '1 month')
+         AND event_time >= (($2::date) - INTERVAL '1 day')
+         AND event_time < (($2::date) + INTERVAL '1 month' + INTERVAL '1 day')
        ORDER BY event_time ASC, id ASC`,
       [req.currentUser.id, `${month}-01`]
     );
 
-    const days = groupByDay(rows, 'Europe/Madrid');
     let workedMs = 0;
     let breakMs = 0;
     const daily = [];
-    for (const [day, events] of [...days.entries()].sort()) {
-      const d = computeDay(events);
+    for (const d of dailyBreakdown(rows, { timeZone: 'Europe/Madrid', month })) {
       workedMs += d.workedMs;
       breakMs += d.breakMs;
       daily.push({
-        date: day,
+        date: d.date,
         worked: msToHoursMinutes(d.workedMs),
         workedMs: d.workedMs,
         break: msToHoursMinutes(d.breakMs),
+        breakMs: d.breakMs,
         incomplete: d.incomplete,
+        review: d.review,
+        // Tramos cerrados de la jornada: el frontend los dibuja como línea de
+        // tiempo. Se envían como ISO para no depender del reloj del navegador.
+        periods: d.periods.map((p) => ({
+          kind: p.kind,
+          start: new Date(p.start).toISOString(),
+          end: new Date(p.end).toISOString(),
+        })),
       });
     }
 

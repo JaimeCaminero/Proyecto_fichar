@@ -99,12 +99,71 @@ orgsRouter.post('/', validate(createOrgSchema), async (req, res, next) => {
     });
 
     const inviteUrl = `${config.appBaseUrl}/set-password?token=${result.token}`;
-    await sendInviteEmail({ to: adminEmail, orgName: name, inviteUrl });
+    const mail = await sendInviteEmail({ to: adminEmail, orgName: name, inviteUrl });
 
-    res.status(201).json({ ok: true, organizationId: result.orgId });
+    res.status(201).json({
+      ok: true,
+      organizationId: result.orgId,
+      emailSent: mail.sent,
+      emailMode: mail.dev ? 'dev-log' : 'smtp',
+    });
   } catch (err) {
     if (err.code === '23505') {
       return res.status(409).json({ error: 'Ya existe una organización con ese CIF o un usuario con ese email' });
+    }
+    next(err);
+  }
+});
+
+// ---------- Editar organización ----------
+// Los datos de empresa salen impresos en cada informe para Inspección, así que
+// tienen que poder corregirse (un CIF mal teclado invalida el documento). Todo
+// cambio queda en la auditoría con el valor anterior y el nuevo.
+orgsRouter.put('/:id', validate(orgSchema), async (req, res, next) => {
+  try {
+    const orgId = Number(req.params.id);
+    if (!Number.isInteger(orgId)) return res.status(400).json({ error: 'ID no válido' });
+
+    await withTransaction(async (client) => {
+      const { rows } = await client.query(
+        'SELECT id, name, legal_name, cif, ccc FROM organizations WHERE id = $1 FOR UPDATE',
+        [orgId]
+      );
+      const before = rows[0];
+      if (!before) {
+        const err = new Error('Organización no encontrada');
+        err.statusCode = 404;
+        throw err;
+      }
+
+      const { name, legalName, cif, ccc } = req.body;
+      await client.query(
+        `UPDATE organizations SET name=$1, legal_name=$2, cif=$3, ccc=$4, updated_at=NOW()
+         WHERE id=$5`,
+        [name, legalName, cif, ccc, orgId]
+      );
+
+      await audit(client, {
+        orgId,
+        actorUserId: req.currentUser.id,
+        action: 'org_update',
+        entity: 'organization',
+        entityId: orgId,
+        oldValue: {
+          name: before.name,
+          legalName: before.legal_name,
+          cif: before.cif,
+          ccc: before.ccc,
+        },
+        newValue: { name, legalName, cif, ccc },
+        reason: 'Actualización de datos de la organización',
+      });
+    });
+
+    res.json({ ok: true });
+  } catch (err) {
+    if (err.code === '23505') {
+      return res.status(409).json({ error: 'Ya existe otra organización con ese CIF' });
     }
     next(err);
   }

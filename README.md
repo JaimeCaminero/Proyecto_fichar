@@ -4,17 +4,20 @@ Sistema de registro de jornada laboral conforme a la normativa española (Real D
 
 ## Características principales
 
-- **Cuentas individuales** por empleado (email + contraseña, bcrypt ≥ 10). Sin biometría (prohibida por la AEPD en el ámbito laboral).
+- **Cuentas individuales** por empleado (email + contraseña, bcrypt coste 12). Sin biometría (prohibida por la AEPD en el ámbito laboral).
 - **Cierre de sesión automático** tras 2 minutos de inactividad de ratón/teclado.
-- **Panel privado**: cada empleado solo ve sus propios fichajes, saldo de horas y botones de acción.
+- **Panel privado**: cada empleado solo ve sus propios fichajes, su saldo de horas y sus botones de acción, y puede **descargar su propio registro** en PDF/CSV (derecho de acceso del art. 34.9 ET).
 - **Servidor como única fuente de tiempo**: todos los marcajes usan timestamp UTC del backend; se ignora el reloj del cliente.
 - **Máquina de estados validada en backend**: Entrada → (Pausa → Fin pausa)* → Salida.
+- **Turnos nocturnos**: una jornada que cruza medianoche se computa e imprime como una sola jornada imputada al día de entrada, con la salida marcada `(+1)`.
 - **Registros inmutables (append-only)**: la tabla `clock_events` no admite UPDATE ni DELETE (bloqueado por triggers a nivel de base de datos).
 - **Subsanación de errores**: los administradores corrigen creando registros subsanados (nunca borrando); cada corrección queda en `audit_logs` con admin, timestamp, valores y motivo obligatorio.
-- **Exportación para Inspección**: PDF y CSV con datos de empresa, trabajador y detalle diario/mensual.
-- **Retención de 4 años** de los registros.
-- **Seguridad**: HTTPS (TLS 1.3), cookies httpOnly + SameSite, CSRF, rate limiting, cabeceras de seguridad, validación de entradas, RBAC.
-- **Panel de administración**: alta de organizaciones (nombre, CIF, CCC) y empleados con invitación por email para definir contraseña.
+- **Exportación para Inspección**: PDF y CSV con datos de empresa, trabajador y detalle diario/mensual, con las incidencias señaladas al pie.
+- **Retención de 4 años** de los registros, con **copias de seguridad diarias automáticas** (servicio `backup` del compose, verificadas y con rotación).
+- **Seguridad**: HTTPS (TLS 1.3), cookies httpOnly + SameSite=Strict, CSRF por sesión, rate limiting, cabeceras con CSP, validación zod en todas las rutas, RBAC.
+- **Panel de administración**: gestión de organizaciones (alta y edición de nombre, razón social, CIF y CCC) y de empleados (alta con invitación por email, edición, cambio de rol, baja y reactivación).
+- **Recuperación de contraseña**: autoservicio («he olvidado mi contraseña») y restablecimiento iniciado por el administrador, con enlaces de un solo uso válidos 2 horas. El administrador nunca conoce la contraseña de nadie.
+- **Información RGPD en la aplicación** (art. 13) y contrato de encargado de tratamiento en `docs/`.
 
 ## Arquitectura
 

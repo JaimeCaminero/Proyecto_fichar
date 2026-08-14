@@ -6,8 +6,12 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
-const BASE = 'http://localhost:3000';
-const LOG = join(dirname(fileURLToPath(import.meta.url)), '..', 'server-test.log');
+// Configurables para poder pasar el smoke contra una instancia desechable (otro
+// puerto y otra base de datos) sin tocar el servidor de desarrollo en marcha.
+const BASE = process.env.SMOKE_BASE_URL || 'http://localhost:3000';
+const LOG =
+  process.env.SMOKE_LOG_FILE ||
+  join(dirname(fileURLToPath(import.meta.url)), '..', 'server-test.log');
 
 let passed = 0;
 let failed = 0;
@@ -51,23 +55,27 @@ function makeClient() {
   };
 }
 
-function extractTokens() {
+/** Tokens escritos en el log por EMAIL_DEV_LOG, por tipo de enlace. */
+function extractTokens(kind = 'invite') {
+  const re =
+    kind === 'reset'
+      ? /restablecer\?token=([A-Za-z0-9_-]+)/g
+      : /set-password\?token=([A-Za-z0-9_-]+)/g;
   try {
-    const content = readFileSync(LOG, 'utf8');
-    return [...content.matchAll(/set-password\?token=([A-Za-z0-9_-]+)/g)].map((m) => m[1]);
+    return [...readFileSync(LOG, 'utf8').matchAll(re)].map((m) => m[1]);
   } catch {
     return [];
   }
 }
 
-async function waitForNewToken(previousCount, timeoutMs = 8000) {
+async function waitForNewToken(previousCount, timeoutMs = 8000, kind = 'invite') {
   const started = Date.now();
   while (Date.now() - started < timeoutMs) {
-    const tokens = extractTokens();
+    const tokens = extractTokens(kind);
     if (tokens.length > previousCount) return tokens;
     await new Promise((r) => setTimeout(r, 250));
   }
-  throw new Error('Timeout esperando email de invitación en el log');
+  throw new Error(`Timeout esperando email (${kind}) en el log`);
 }
 
 async function main() {
@@ -261,6 +269,137 @@ async function main() {
   catch (e) { auditBlocked = /append-only/.test(e.message); }
   check('DELETE en audit_logs bloqueado por trigger', auditBlocked);
   await pg.end();
+
+  console.log('== 9. Recuperación de contraseña ==');
+  // No debe revelar si la cuenta existe: siempre 200.
+  const anon2 = makeClient();
+  await anon2.getCsrf();
+  r = await anon2.req('POST', '/api/auth/forgot-password', { email: 'no-existe-nadie@ejemplo.local' });
+  check('forgot-password con email inexistente responde 200 (sin enumeración)', r.status === 200);
+
+  let resetsBefore = extractTokens('reset').length;
+  r = await anon2.req('POST', '/api/auth/forgot-password', { email: empEmail });
+  check('forgot-password de cuenta activa responde 200', r.status === 200);
+  let resetTokens = await waitForNewToken(resetsBefore, 8000, 'reset');
+  const resetToken = resetTokens[resetTokens.length - 1];
+  check('enlace de restablecimiento emitido', !!resetToken);
+
+  const recovered = makeClient();
+  await recovered.getCsrf();
+  r = await recovered.req('POST', '/api/auth/reset-password', {
+    token: resetToken,
+    password: 'NuevaClave2026!',
+  });
+  check('restablecer contraseña con token válido', r.status === 200, JSON.stringify(r.data));
+
+  r = await recovered.req('POST', '/api/auth/reset-password', {
+    token: resetToken,
+    password: 'OtraMas2026!',
+  });
+  check('token de restablecimiento de un solo uso (400 al reusar)', r.status === 400);
+
+  r = await recovered.req('POST', '/api/auth/login', { email: empEmail, password: 'Empleado2026!' });
+  check('la contraseña antigua ya no vale (401)', r.status === 401);
+  r = await recovered.req('POST', '/api/auth/login', { email: empEmail, password: 'NuevaClave2026!' });
+  check('login con la contraseña nueva', r.status === 200, JSON.stringify(r.data));
+
+  // Restablecimiento iniciado por el administrador
+  resetsBefore = extractTokens('reset').length;
+  r = await admin.req('POST', `/api/users/${emp1Id}/reset-password`);
+  check('el admin puede enviar un restablecimiento a un empleado activo', r.status === 200, JSON.stringify(r.data));
+  resetTokens = await waitForNewToken(resetsBefore, 8000, 'reset');
+  check('el enlace del admin llega al empleado', resetTokens.length > resetsBefore);
+
+  r = await admin.req('POST', `/api/users/${emp1Id}/resend-invite`);
+  check('reenviar invitación a cuenta ya activa se rechaza (400)', r.status === 400);
+
+  r = await employee2.req('POST', `/api/users/${emp1Id}/reset-password`);
+  check('un empleado no puede restablecer la contraseña de otro (403)', r.status === 403);
+
+  console.log('== 10. Baja y reactivación ==');
+  r = await admin.req('POST', `/api/users/${emp2Id}/disable`);
+  check('dar de baja al empleado 2', r.status === 200);
+  r = await employee2.req('GET', '/api/clock/status');
+  check('la sesión del empleado dado de baja queda invalidada', r.status === 401);
+  r = await admin.req('POST', `/api/users/${emp2Id}/enable`);
+  check('reactivar al empleado 2', r.status === 200 && r.data.status === 'active', JSON.stringify(r.data));
+  r = await admin.req('POST', `/api/users/${emp2Id}/enable`);
+  check('reactivar a quien ya está activo se rechaza (400)', r.status === 400);
+
+  console.log('== 11. Edición de datos ==');
+  r = await admin.req('PUT', `/api/users/${emp1Id}`, { fullName: 'Empleado Uno Corregido', weeklyHours: 35 });
+  check('el admin edita datos del empleado', r.status === 200, JSON.stringify(r.data));
+  r = await admin.req('GET', '/api/users');
+  const edited = r.data.users.find((u) => u.id === emp1Id);
+  check('el cambio se ha guardado', edited?.fullName === 'Empleado Uno Corregido' && edited?.weeklyHours === 35);
+
+  r = await admin.req('PUT', `/api/orgs/${adminOrgId}`, {
+    name: 'Clínica Test', legalName: 'Clínica Test S.L.U.', cif, ccc: '280999888777',
+  });
+  check('un admin de organización NO puede editar organizaciones (403)', r.status === 403);
+  r = await superadmin.req('PUT', `/api/orgs/${adminOrgId}`, {
+    name: 'Clínica Test', legalName: 'Clínica Test S.L.U.', cif, ccc: '280999888777',
+  });
+  check('el superadmin edita la organización', r.status === 200, JSON.stringify(r.data));
+  r = await superadmin.req('GET', '/api/orgs');
+  const org = r.data.organizations.find((o) => o.id === adminOrgId);
+  check('la razón social se ha actualizado', org?.legalName === 'Clínica Test S.L.U.');
+
+  console.log('== 12. Informe propio del trabajador ==');
+  const thisMonth = new Date().toISOString().slice(0, 7);
+  r = await recovered.req('GET', `/api/reports/mine?month=${thisMonth}&format=csv`);
+  check('el empleado descarga su propio registro', r.status === 200 && String(r.data).includes('INFORME DE REGISTRO DE JORNADA'));
+  check('el informe propio lleva SUS datos', String(r.data).includes('Empleado Uno Corregido'));
+  r = await recovered.req('GET', `/api/reports/employee?userId=${emp2Id}&month=${thisMonth}&format=csv`);
+  check('el empleado no puede pedir el informe de otro (403)', r.status === 403);
+
+  console.log('== 13. Turno que cruza medianoche ==');
+  // 22:00 de ayer -> 06:00 de hoy: 8 h imputadas al día de entrada, no 0.
+  const nightIn = new Date(Date.now() - 24 * 3600 * 1000);
+  nightIn.setHours(22, 0, 0, 0);
+  const nightOut = new Date(nightIn.getTime() + 8 * 3600 * 1000);
+  const emp3Email = `noche${Date.now()}@clinica-test.local`;
+  tokensBefore = extractTokens().length;
+  r = await admin.req('POST', '/api/users', {
+    email: emp3Email, fullName: 'Empleado Noche', nifNie: '45678901C',
+  });
+  const emp3Id = r.data?.userId;
+  check('crear empleado de turno de noche', r.status === 201);
+  tokens = await waitForNewToken(tokensBefore);
+  const emp3 = makeClient();
+  await emp3.getCsrf();
+  await emp3.req('POST', '/api/auth/set-password', {
+    token: tokens[tokens.length - 1], password: 'Noche2026!clave',
+  });
+  await emp3.req('POST', '/api/auth/login', { email: emp3Email, password: 'Noche2026!clave' });
+
+  r = await admin.req('POST', '/api/corrections', {
+    userId: emp3Id, type: 'in', eventTime: nightIn.toISOString(),
+    reason: 'Alta de turno de noche para verificación',
+  });
+  check('subsanar entrada nocturna (22:00)', r.status === 201, JSON.stringify(r.data));
+  r = await admin.req('POST', '/api/corrections', {
+    userId: emp3Id, type: 'out', eventTime: nightOut.toISOString(),
+    reason: 'Alta de turno de noche para verificación',
+  });
+  check('subsanar salida nocturna (06:00 del día siguiente)', r.status === 201, JSON.stringify(r.data));
+
+  r = await emp3.req('GET', '/api/clock/summary');
+  const nightDayKey = nightIn.toLocaleDateString('en-CA');
+  const nightRow = r.data?.days?.find((d) => d.date === nightDayKey);
+  check(
+    'el turno de noche cuenta 8 h en el día de entrada',
+    nightRow?.workedMs === 8 * 3600 * 1000,
+    `(día ${nightDayKey}: ${nightRow ? nightRow.worked : 'sin fila'})`
+  );
+  check(
+    'no se crea una jornada fantasma en el día de la salida',
+    !r.data?.days?.some((d) => d.date !== nightDayKey && d.workedMs === 0 && d.periods?.length === 0)
+  );
+  check('el total del mes incluye las 8 h nocturnas', (r.data?.totalWorkedDecimal ?? 0) >= 8);
+
+  r = await admin.req('GET', `/api/reports/employee?userId=${emp3Id}&month=${nightDayKey.slice(0, 7)}&format=csv`);
+  check('el informe marca la salida del turno nocturno con (+1)', String(r.data).includes('(+1)'), String(r.data).slice(0, 400));
 
   console.log(`\nResultado: ${passed} OK, ${failed} fallos`);
   process.exit(failed ? 1 : 0);

@@ -46,6 +46,43 @@ services:
       - internal
       - web
 
+  # Copias de seguridad automáticas. Sin este servicio la retención de 4 años que
+  # exige la ley dependía de que alguien se acordase de montar un cron en el VPS.
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: ${DB_USER:-fichaje}
+      PGPASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME:-fichaje}
+      PGDATABASE: ${DB_NAME:-fichaje}
+      RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-1500}
+      # Hora del volcado diario (formato HH:MM, hora del contenedor = UTC).
+      BACKUP_AT: ${BACKUP_AT:-03:30}
+    volumes:
+      - ./backup.sh:/usr/local/bin/backup.sh:ro
+      - ./backups:/backups
+    # Bucle propio en lugar de cron: la imagen de postgres no trae crond, y así el
+    # log del volcado sale por `docker compose logs backup` como el del resto.
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        echo "[backup] Programado a diario a las $$BACKUP_AT (UTC)"
+        while true; do
+          NOW=$$(date +%H:%M)
+          if [ "$$NOW" = "$$BACKUP_AT" ]; then
+            sh /usr/local/bin/backup.sh || echo "[backup] fallo en el volcado"
+            sleep 90
+          fi
+          sleep 30
+        done
+    networks:
+      - internal
+
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped

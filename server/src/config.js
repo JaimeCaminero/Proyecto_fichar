@@ -58,7 +58,21 @@ if (isProd) {
   if (config.session.secret.length < 32) {
     throw new Error('SESSION_SECRET debe tener al menos 32 caracteres en producción');
   }
+  // Un placeholder largo pasaría la comprobación de longitud, así que se rechaza
+  // explícitamente: es el error de despliegue más fácil de cometer.
+  if (/change-?me|changeme|placeholder|secret-?aqui|tu-?secreto/i.test(config.session.secret)) {
+    throw new Error(
+      'SESSION_SECRET sigue siendo un valor de ejemplo. Genera uno real: ' +
+        'node -e "console.log(require(\'crypto\').randomBytes(48).toString(\'hex\'))"'
+    );
+  }
   if (!config.session.cookieSecure) {
     throw new Error('COOKIE_SECURE debe ser true en producción (HTTPS)');
+  }
+  if (!config.smtp.host && !config.smtp.devLog) {
+    throw new Error(
+      'SMTP_HOST no está configurado: sin SMTP las invitaciones y los restablecimientos ' +
+        'de contraseña no llegarían a los usuarios'
+    );
   }
 }

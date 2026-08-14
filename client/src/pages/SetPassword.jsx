@@ -1,11 +1,19 @@
 import { useState } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { api } from '../api/client.js';
+import AuthShell from '../components/AuthShell.jsx';
+import { Alert, Field } from '../components/Ui.jsx';
 
-export default function SetPassword() {
+/**
+ * Pantalla de dos usos: aceptar una invitación (`/set-password`) y restablecer
+ * la contraseña olvidada (`/restablecer`). El flujo visible es idéntico; solo
+ * cambian los textos y el endpoint, así que comparten componente.
+ */
+export default function SetPassword({ mode = 'invite' }) {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const token = params.get('token') || '';
+  const isReset = mode === 'reset';
 
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -17,16 +25,19 @@ export default function SetPassword() {
     e.preventDefault();
     setError('');
     if (password !== confirm) {
-      setError('Las contraseñas no coinciden');
+      setError('Las dos contraseñas no coinciden.');
       return;
     }
     setBusy(true);
     try {
-      await api('POST', '/api/auth/set-password', { token, password });
+      await api('POST', isReset ? '/api/auth/reset-password' : '/api/auth/set-password', {
+        token,
+        password,
+      });
       setDone(true);
-      setTimeout(() => navigate('/login'), 2500);
+      setTimeout(() => navigate('/login'), 2200);
     } catch (err) {
-      setError(err.message || 'No se pudo establecer la contraseña');
+      setError(err.message || 'No se pudo guardar la contraseña');
     } finally {
       setBusy(false);
     }
@@ -34,41 +45,58 @@ export default function SetPassword() {
 
   if (!token) {
     return (
-      <div className="login-page">
-        <div className="login-card">
-          <h1>Enlace no válido</h1>
-          <p className="subtitle">El enlace de invitación es incorrecto o está incompleto.</p>
-          <Link to="/login">Ir al inicio de sesión</Link>
-        </div>
-      </div>
+      <AuthShell
+        title="Enlace no válido"
+        subtitle="El enlace está incompleto o se ha copiado a medias."
+      >
+        <Alert kind="error">
+          Vuelve a abrirlo desde el correo original. Si ha caducado, pide uno nuevo a la
+          administración de tu empresa.
+        </Alert>
+        <p style={{ marginTop: '1.25rem' }}>
+          <Link to="/login">Volver al inicio de sesión</Link>
+        </p>
+      </AuthShell>
     );
   }
 
   return (
-    <div className="login-page">
-      <form className="login-card" onSubmit={onSubmit}>
-        <h1>Define tu contraseña</h1>
-        <p className="subtitle">Mínimo 10 caracteres, con letras y números.</p>
+    <AuthShell
+      title={isReset ? 'Nueva contraseña' : 'Crea tu contraseña'}
+      subtitle={
+        isReset
+          ? 'Elige una contraseña nueva para volver a entrar.'
+          : 'Es el último paso para activar tu cuenta de control horario.'
+      }
+    >
+      {done ? (
+        <Alert kind="success" title="Contraseña guardada">
+          Ya puedes iniciar sesión. Te llevamos al acceso…
+        </Alert>
+      ) : (
+        <form onSubmit={onSubmit} noValidate>
+          <div className="auth__fields">
+            {error && <Alert kind="error">{error}</Alert>}
 
-        {done && <div className="alert success">Contraseña creada. Redirigiendo al inicio de sesión…</div>}
-        {error && <div className="alert error">{error}</div>}
-
-        {!done && (
-          <>
-            <div className="form-group">
-              <label htmlFor="pw">Nueva contraseña</label>
+            <Field
+              label="Contraseña"
+              required
+              htmlFor="pw"
+              hint="Mínimo 10 caracteres, con al menos una letra y un número."
+            >
               <input
                 id="pw"
                 type="password"
                 autoComplete="new-password"
+                autoFocus
                 required
                 minLength={10}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
-            </div>
-            <div className="form-group">
-              <label htmlFor="pw2">Repite la contraseña</label>
+            </Field>
+
+            <Field label="Repite la contraseña" required htmlFor="pw2">
               <input
                 id="pw2"
                 type="password"
@@ -77,13 +105,15 @@ export default function SetPassword() {
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}
               />
-            </div>
-            <button className="btn" type="submit" disabled={busy} style={{ width: '100%' }}>
-              {busy ? 'Guardando…' : 'Guardar contraseña'}
+            </Field>
+
+            <button className="btn btn--lg btn--block" type="submit" disabled={busy}>
+              {busy && <span className="spinner" />}
+              {busy ? 'Guardando…' : 'Guardar y continuar'}
             </button>
-          </>
-        )}
-      </form>
-    </div>
+          </div>
+        </form>
+      )}
+    </AuthShell>
   );
 }

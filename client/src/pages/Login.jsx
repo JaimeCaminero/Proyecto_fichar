@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import { useNavigate, useSearchParams, Navigate } from 'react-router-dom';
+import { useNavigate, useSearchParams, Navigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
+import AuthShell from '../components/AuthShell.jsx';
+import { Alert, Field } from '../components/Ui.jsx';
 
 export default function Login() {
   const { user, login } = useAuth();
@@ -32,42 +34,49 @@ export default function Login() {
   }
 
   return (
-    <div className="login-page">
-      <form className="login-card" onSubmit={onSubmit}>
-        <h1>Fichaje Digital</h1>
-        <p className="subtitle">Control horario conforme a la normativa vigente</p>
+    <AuthShell title="Inicia sesión" subtitle="Accede con la cuenta que te ha facilitado tu empresa.">
+      <form onSubmit={onSubmit} noValidate>
+        <div className="auth__fields">
+          {inactivity && (
+            <Alert kind="info" title="Sesión cerrada por inactividad">
+              Han pasado más de 2 minutos sin actividad. Vuelve a entrar para seguir.
+            </Alert>
+          )}
+          {error && <Alert kind="error">{error}</Alert>}
 
-        {inactivity && (
-          <div className="alert info">Sesión cerrada por inactividad (2 minutos).</div>
-        )}
-        {error && <div className="alert error">{error}</div>}
+          <Field label="Correo electrónico" required htmlFor="email">
+            <input
+              id="email"
+              type="email"
+              autoComplete="username"
+              autoFocus
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </Field>
 
-        <div className="form-group">
-          <label htmlFor="email">Correo electrónico</label>
-          <input
-            id="email"
-            type="email"
-            autoComplete="username"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
+          <Field label="Contraseña" required htmlFor="password">
+            <input
+              id="password"
+              type="password"
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </Field>
+
+          <p className="auth__row">
+            <Link to="/recuperar">¿Has olvidado tu contraseña?</Link>
+          </p>
+
+          <button className="btn btn--lg btn--block" type="submit" disabled={busy}>
+            {busy && <span className="spinner" />}
+            {busy ? 'Comprobando…' : 'Entrar'}
+          </button>
         </div>
-        <div className="form-group">
-          <label htmlFor="password">Contraseña</label>
-          <input
-            id="password"
-            type="password"
-            autoComplete="current-password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </div>
-        <button className="btn" type="submit" disabled={busy} style={{ width: '100%' }}>
-          {busy ? 'Entrando…' : 'Entrar'}
-        </button>
       </form>
-    </div>
+    </AuthShell>
   );
 }

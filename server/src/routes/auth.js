@@ -4,10 +4,12 @@ import { z } from 'zod';
 import { query, withTransaction } from '../db/pool.js';
 import { validate, passwordSchema, emailSchema } from '../middleware/validate.js';
 import { requireAuth } from '../middleware/auth.js';
-import { loginLimiter, sensitiveLimiter } from '../middleware/rateLimit.js';
+import { loginLimiter, sensitiveLimiter, forgotPasswordLimiter } from '../middleware/rateLimit.js';
 import { csrfTokenHandler } from '../middleware/csrf.js';
-import { sha256 } from '../utils/crypto.js';
+import { generateToken, sha256 } from '../utils/crypto.js';
 import { audit } from '../services/audit.js';
+import { sendPasswordResetEmail } from '../services/email.js';
+import { config } from '../config.js';
 
 const BCRYPT_COST = 12; // >= 10 exigido
 
@@ -133,6 +135,130 @@ authRouter.post(
           entityId: invite.user_id,
           newValue: { email: updated.rows[0]?.email },
           reason: 'Activación de cuenta mediante invitación',
+        });
+      });
+
+      res.json({ ok: true });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// ---------- Solicitar restablecimiento de contraseña ----------
+// Responde SIEMPRE 200, exista el email o no: revelar si una cuenta existe
+// permitiría enumerar la plantilla de una empresa desde fuera.
+const forgotSchema = z.object({ email: emailSchema });
+
+authRouter.post(
+  '/forgot-password',
+  forgotPasswordLimiter,
+  validate(forgotSchema),
+  async (req, res, next) => {
+    try {
+      const { email } = req.body;
+      const { rows } = await query(
+        `SELECT id, email, status FROM users WHERE email = $1`,
+        [email]
+      );
+      const user = rows[0];
+
+      // Solo cuentas ya activas: las invitadas se recuperan reenviando la invitación.
+      if (user && user.status === 'active') {
+        const { token } = await issuePasswordReset(user.id, null);
+        await sendPasswordResetEmail({
+          to: user.email,
+          resetUrl: `${config.appBaseUrl}/restablecer?token=${token}`,
+        });
+      }
+
+      res.json({ ok: true });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+/**
+ * Emite un token de restablecimiento e invalida los anteriores del usuario.
+ * Devuelve el token en claro (solo viaja en el correo; en BD queda hasheado).
+ */
+export async function issuePasswordReset(userId, issuedBy, client = null) {
+  const run = async (c) => {
+    await c.query(
+      'UPDATE password_resets SET used_at = NOW() WHERE user_id = $1 AND used_at IS NULL',
+      [userId]
+    );
+    const token = generateToken();
+    await c.query(
+      `INSERT INTO password_resets (user_id, token_hash, expires_at, issued_by)
+       VALUES ($1, $2, NOW() + INTERVAL '2 hours', $3)`,
+      [userId, sha256(token), issuedBy]
+    );
+    return { token };
+  };
+  return client ? run(client) : withTransaction(run);
+}
+
+// ---------- Fijar contraseña nueva con el token de restablecimiento ----------
+const resetSchema = z.object({
+  token: z.string().min(20).max(200),
+  password: passwordSchema,
+});
+
+authRouter.post(
+  '/reset-password',
+  sensitiveLimiter,
+  validate(resetSchema),
+  async (req, res, next) => {
+    try {
+      const { token, password } = req.body;
+      const tokenHash = sha256(token);
+
+      await withTransaction(async (client) => {
+        const { rows } = await client.query(
+          `SELECT r.id AS reset_id, r.user_id, u.org_id, u.email
+             FROM password_resets r
+             JOIN users u ON u.id = r.user_id
+            WHERE r.token_hash = $1
+              AND r.used_at IS NULL
+              AND r.expires_at > NOW()
+              AND u.status = 'active'
+            FOR UPDATE OF r`,
+          [tokenHash]
+        );
+        const reset = rows[0];
+        if (!reset) {
+          const err = new Error('El enlace de restablecimiento no es válido o ha caducado');
+          err.statusCode = 400;
+          throw err;
+        }
+
+        const hash = await bcrypt.hash(password, BCRYPT_COST);
+        await client.query(
+          'UPDATE users SET password_hash = $1, updated_at = NOW() WHERE id = $2',
+          [hash, reset.user_id]
+        );
+        await client.query('UPDATE password_resets SET used_at = NOW() WHERE id = $1', [
+          reset.reset_id,
+        ]);
+        await client.query(
+          'UPDATE password_resets SET used_at = NOW() WHERE user_id = $1 AND used_at IS NULL',
+          [reset.user_id]
+        );
+        // Cerrar las sesiones abiertas: si alguien más tenía acceso, lo pierde aquí.
+        await client.query(`DELETE FROM "session" WHERE (sess->>'userId')::bigint = $1`, [
+          reset.user_id,
+        ]);
+
+        await audit(client, {
+          orgId: reset.org_id,
+          actorUserId: reset.user_id,
+          targetUserId: reset.user_id,
+          action: 'password_reset',
+          entity: 'user',
+          entityId: reset.user_id,
+          reason: 'Restablecimiento de contraseña mediante enlace de un solo uso',
         });
       });
 

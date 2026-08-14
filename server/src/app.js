@@ -23,8 +23,10 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 export function createApp() {
   const app = express();
 
-  // Detrás de proxy (Caddy/Nginx) en producción
-  app.set('trust proxy', 1);
+  // Detrás de proxy (Caddy/Nginx) SOLO en producción. Confiar en X-Forwarded-For
+  // cuando no hay proxy delante permitiría falsear la IP en la cabecera y saltarse
+  // el rate limiting del login (cada intento parecería venir de una IP distinta).
+  if (config.isProd) app.set('trust proxy', 1);
   app.disable('x-powered-by');
 
   // Cabeceras de seguridad
