@@ -64,17 +64,46 @@ authRouter.post('/logout', (req, res) => {
 });
 
 // ---------- Usuario actual ----------
-authRouter.get('/me', requireAuth, (req, res) => {
-  const u = req.currentUser;
-  res.json({
-    id: u.id,
-    orgId: u.org_id,
-    email: u.email,
-    fullName: u.full_name,
-    role: u.role,
-    contractType: u.contract_type,
-    weeklyHours: Number(u.weekly_hours),
-  });
+authRouter.get('/me', requireAuth, async (req, res, next) => {
+  try {
+    const u = req.currentUser;
+
+    // Datos y ajustes de su organización: el frontend los necesita para saber si
+    // puede ofrecer el alta manual de jornada y con qué horario de comida.
+    let org = null;
+    if (u.org_id) {
+      const { rows } = await query(
+        `SELECT id, name, self_entry_enabled,
+                to_char(lunch_start, 'HH24:MI') AS lunch_start,
+                to_char(lunch_end,   'HH24:MI') AS lunch_end
+           FROM organizations WHERE id = $1`,
+        [u.org_id]
+      );
+      const o = rows[0];
+      if (o) {
+        org = {
+          id: o.id,
+          name: o.name,
+          selfEntryEnabled: o.self_entry_enabled,
+          lunchStart: o.lunch_start,
+          lunchEnd: o.lunch_end,
+        };
+      }
+    }
+
+    res.json({
+      id: u.id,
+      orgId: u.org_id,
+      email: u.email,
+      fullName: u.full_name,
+      role: u.role,
+      contractType: u.contract_type,
+      weeklyHours: Number(u.weekly_hours),
+      org,
+    });
+  } catch (err) {
+    next(err);
+  }
 });
 
 // ---------- Aceptar invitación / definir contraseña ----------

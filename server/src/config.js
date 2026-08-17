@@ -31,6 +31,14 @@ export const config = {
 
   corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:5173',
 
+  /**
+   * Plazo real de conservación en meses. La ley exige 4 años (48 meses) y el RGPD
+   * pide no guardar más de lo necesario; 51 deja un trimestre de margen frente a
+   * inspecciones en curso. La base de datos impide por sí misma borrar nada de
+   * menos de 48 meses, así que este valor no puede incumplir el mínimo.
+   */
+  retentionMonths: Math.max(48, parseInt(process.env.RETENTION_MONTHS || '51', 10)),
+
   smtp: {
     host: process.env.SMTP_HOST || '',
     port: parseInt(process.env.SMTP_PORT || '587', 10),
@@ -46,10 +54,28 @@ export const config = {
     orgLegalName: process.env.SEED_ORG_LEGAL_NAME || 'Clínica Demo S.L.',
     orgCif: process.env.SEED_ORG_CIF || 'B00000000',
     orgCcc: process.env.SEED_ORG_CCC || '',
+    // Superadministrador de la plataforma (gestiona organizaciones, sin org propia)
     adminEmail: process.env.SEED_ADMIN_EMAIL || 'admin@demo.local',
     adminName: process.env.SEED_ADMIN_NAME || 'Administrador',
-    adminNif: process.env.SEED_ADMIN_NIF || '00000000A',
+    // Vacío por defecto: el antiguo '00000000A' no supera la comprobación del
+    // dígito de control (a esos ocho ceros les corresponde la letra T).
+    adminNif: process.env.SEED_ADMIN_NIF || '',
     adminPassword: process.env.SEED_ADMIN_PASSWORD || '',
+
+    // Cuentas demo DENTRO de la organización. Solo se crean si hay contraseña
+    // definida, para que el mismo seed sirva en un despliegue real sin sembrar
+    // cuentas de ejemplo.
+    demo: {
+      adminEmail: process.env.DEMO_ADMIN_EMAIL || 'admin@clinicademo.es',
+      adminName: process.env.DEMO_ADMIN_NAME || 'Lucía Ortega',
+      adminNif: process.env.DEMO_ADMIN_NIF || '12345678Z',
+      adminPassword: process.env.DEMO_ADMIN_PASSWORD || '',
+      userEmail: process.env.DEMO_USER_EMAIL || 'empleado@clinicademo.es',
+      userName: process.env.DEMO_USER_NAME || 'Marco Ferrer',
+      userNif: process.env.DEMO_USER_NIF || '87654321X',
+      userPassword: process.env.DEMO_USER_PASSWORD || '',
+      userWeeklyHours: parseFloat(process.env.DEMO_USER_WEEKLY_HOURS || '40'),
+    },
   },
 };
 

@@ -9,8 +9,23 @@ import {
   InvalidTransitionError,
 } from '../services/clockState.js';
 import { dailyBreakdown, msToHoursMinutes, msToDecimalHours } from '../services/timeCalc.js';
+import { insertJourney } from '../services/journey.js';
 
 export const clockRouter = Router();
+
+/** Formulario de jornada manual: horas de pared, no instantes. */
+export const journeySchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha con formato AAAA-MM-DD'),
+  start: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Hora de entrada con formato HH:MM'),
+  end: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Hora de salida con formato HH:MM'),
+  breakStart: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional().nullable(),
+  breakEnd: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional().nullable(),
+  reason: z
+    .string()
+    .trim()
+    .min(10, 'Indica el motivo (mínimo 10 caracteres): es lo que justifica el alta manual')
+    .max(500),
+});
 
 // Todas las rutas de aquí requieren autenticación (empleado o superior)
 clockRouter.use(requireAuth, requireRole('employee', 'admin'));
@@ -89,6 +104,44 @@ clockRouter.post('/punch', validate(punchSchema), async (req, res, next) => {
     res.status(201).json({
       ok: true,
       event: { id: created.id, type: created.type, eventTime: created.event_time },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------- Alta manual de mi propia jornada ----------
+// Para el olvido de fichar. Se guarda como marcaje declarado (source='correction')
+// y queda auditado como autoservicio, de forma que la administración lo distingue
+// de lo fichado en tiempo real. La organización puede desactivarlo.
+clockRouter.post('/journey', validate(journeySchema), async (req, res, next) => {
+  try {
+    const orgRes = await query(
+      'SELECT self_entry_enabled FROM organizations WHERE id = $1',
+      [req.currentUser.org_id]
+    );
+    if (!orgRes.rows[0]?.self_entry_enabled) {
+      return res.status(403).json({
+        error: 'Tu organización no permite el alta manual de jornadas. Pídelo a la administración.',
+      });
+    }
+
+    const result = await withTransaction((client) =>
+      insertJourney(client, {
+        orgId: req.currentUser.org_id,
+        targetUserId: req.currentUser.id,
+        actorUserId: req.currentUser.id,
+        selfService: true,
+        input: req.body,
+        request: { ip: req.ip, userAgent: req.get('user-agent') },
+      })
+    );
+
+    res.status(201).json({
+      ok: true,
+      workedMs: result.workedMs,
+      breakMs: result.breakMs,
+      endsNextDay: result.endsNextDay,
     });
   } catch (err) {
     next(err);

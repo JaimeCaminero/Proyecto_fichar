@@ -7,6 +7,8 @@ import { IconShield } from '../../components/Icons.jsx';
 
 const ACTION = {
   correction_add:        { label: 'Subsanación de fichaje', pill: 'correction' },
+  journey_add:           { label: 'Jornada registrada a mano', pill: 'correction' },
+  journey_self_add:      { label: 'Jornada declarada por la persona', pill: 'invited' },
   user_create:           { label: 'Alta de usuario', pill: 'active' },
   user_update:           { label: 'Actualización de usuario', pill: 'neutral' },
   user_disable:          { label: 'Baja de usuario', pill: 'danger' },
@@ -27,6 +29,20 @@ const fmtDateTime = (iso) =>
 
 /** Resumen legible del cambio, según el tipo de acción. */
 function Detail({ log }) {
+  // Alta manual de jornada: interesa el tramo declarado, no los ids de los eventos.
+  if ((log.action === 'journey_add' || log.action === 'journey_self_add') && log.newValue) {
+    const v = log.newValue;
+    const hours = Math.round((v.workedMs / 3600000) * 100) / 100;
+    return (
+      <>
+        {v.date} de <strong>{v.start}</strong> a <strong>{v.end}</strong>
+        {v.endsNextDay && ' (+1)'}
+        {v.breakStart && <> · pausa {v.breakStart}–{v.breakEnd}</>}
+        <> · {hours} h efectivas</>
+      </>
+    );
+  }
+
   if (log.action === 'correction_add' && log.newValue) {
     return (
       <>

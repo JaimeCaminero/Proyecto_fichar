@@ -31,8 +31,20 @@ export function AuthProvider({ children }) {
     setUser(null);
   }, []);
 
+  /**
+   * Recarga el usuario y los ajustes de su organización. Necesario cuando la
+   * administración cambia algo que viaja en /auth/me (el horario de comida por
+   * defecto o si se permite el alta manual de jornadas): sin esto el formulario
+   * seguiría usando los valores anteriores hasta el siguiente inicio de sesión.
+   */
+  const refreshUser = useCallback(async () => {
+    const me = await api('GET', '/api/auth/me');
+    setUser(me);
+    return me;
+  }, []);
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );

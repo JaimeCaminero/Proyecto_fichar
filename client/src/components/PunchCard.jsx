@@ -1,28 +1,44 @@
+import ClockRing from './ClockRing.jsx';
 import DayTimeline from './DayTimeline.jsx';
-import { IconPause, IconPlay, IconStop } from './Icons.jsx';
+import { IconEdit, IconPause, IconPlay } from './Icons.jsx';
 import { formatHMS, formatTimeES, madridDayKey } from '../utils/time.js';
 
-const ACTIONS = [
-  { type: 'in', label: 'Registrar entrada', cls: 'in', Icon: IconPlay },
-  { type: 'pause_start', label: 'Iniciar descanso', cls: 'pause', Icon: IconPause },
-  { type: 'pause_end', label: 'Fin del descanso', cls: 'resume', Icon: IconPlay },
-  { type: 'out', label: 'Registrar salida', cls: 'out', Icon: IconStop },
-];
+/** Acción principal de cada estado: la única transición que el servidor acepta. */
+const PRIMARY = {
+  out: { type: 'in', label: 'Entrar', icon: 'play' },
+  working: { type: 'out', label: 'Salir', icon: 'stop' },
+  paused: { type: 'pause_end', label: 'Reanudar', icon: 'resume' },
+};
+
+const STATE_LABEL = {
+  out: 'Fuera de jornada',
+  working: 'Trabajando',
+  paused: 'En descanso',
+  stale: 'Jornada sin cerrar',
+};
 
 /**
  * Tarjeta de fichaje: el centro de la aplicación para un empleado.
  *
  * Decisiones:
- * - Una sola cifra protagonista (el tiempo trabajado hoy). El resto de números
- *   viven en tiles más pequeños, para que no compitan.
- * - De los cuatro botones, solo el que la máquina de estados permite va en color
- *   sólido; los demás quedan tenues. Cuatro botones igual de llamativos obligan a
- *   pensar cuál toca; así el gesto correcto es evidente de un vistazo.
+ * - El anillo lleva la acción principal dentro y mide el avance de la jornada.
+ *   El descanso queda como acción secundaria porque modifica una jornada que ya
+ *   está abierta, no la empieza ni la termina.
+ * - Una sola cifra protagonista (el tiempo trabajado hoy).
  * - El tramo abierto se mide contra la hora del servidor (`serverNow`), nunca
  *   contra el reloj del equipo.
- * - Si el último marcaje es de un día anterior, no se inventa tiempo: se avisa.
+ * - Si el último marcaje es de un día anterior, no se inventa tiempo: se avisa y
+ *   se ofrece registrar la jornada a mano.
  */
-export default function PunchCard({ status, today, serverNow, busy, onPunch }) {
+export default function PunchCard({
+  status,
+  today,
+  serverNow,
+  weeklyHours = 40,
+  busy,
+  onPunch,
+  onManualEntry,
+}) {
   const state = status?.state ?? 'out';
   const lastEvent = status?.lastEvent ?? null;
   const lastEventDate = lastEvent ? new Date(lastEvent.eventTime) : null;
@@ -42,72 +58,117 @@ export default function PunchCard({ status, today, serverNow, busy, onPunch }) {
 
   const mode = staleOpenDay ? 'stale' : state;
   const allowed = status?.allowedActions ?? {};
+  const primary = PRIMARY[state] ?? PRIMARY.out;
+
+  // Jornada teórica del día: el contrato semanal repartido en cinco días.
+  const dailyTargetMs = (weeklyHours / 5) * 3600000;
+  const progress = dailyTargetMs > 0 ? workedTodayMs / dailyTargetMs : 0;
 
   const openSegment =
     !staleOpenDay && state !== 'out' && lastEventDate
       ? { kind: state === 'paused' ? 'break' : 'work', start: lastEventDate.getTime() }
       : null;
 
+  const remainingMs = Math.max(0, dailyTargetMs - workedTodayMs);
+
   return (
     <section className={`punchcard is-${mode}`} aria-label="Fichaje">
-      <div className="punchcard__top">
-        <div>
-          <span className="hero-label">Tiempo trabajado hoy</span>
-        </div>
-        <div className="punchcard__clock">
-          <div className="punchcard__clock-time">{formatTimeES(serverNow)}</div>
-          <div className="punchcard__clock-label">Hora oficial del servidor</div>
-        </div>
-      </div>
-
-      <div className="punchcard__hero">
-        <span className="hero-value" role="timer" aria-label={`Tiempo trabajado hoy: ${formatHMS(workedTodayMs)}`}>
-          {formatHMS(workedTodayMs)}
+      <header className="punchcard__bar">
+        <span className={`state-chip state-chip--${mode}`}>
+          {(mode === 'working' || mode === 'paused') && <span className="live-dot" />}
+          {STATE_LABEL[mode]}
         </span>
+        <span className="punchcard__clock">
+          <span className="punchcard__clock-time">{formatTimeES(serverNow)}</span>
+          <span className="punchcard__clock-label">Hora oficial del servidor</span>
+        </span>
+      </header>
 
-        <p className="hero-note">
-          {mode === 'working' && (
-            <>
-              <span className="live-dot" />
-              En jornada desde las {formatTimeES(lastEventDate)}
-            </>
-          )}
-          {mode === 'paused' && (
-            <>
-              <span className="live-dot" />
-              En descanso · <span className="tnum">{formatHMS(currentBreakMs)}</span>
-            </>
-          )}
-          {mode === 'stale' && (
-            <>Tienes una jornada sin cerrar del {formatTimeES(lastEventDate)}. Pide a tu administración que la subsane.</>
-          )}
-          {mode === 'out' && (workedTodayMs > 0 ? <>Jornada de hoy finalizada</> : <>Registra tu entrada para empezar</>)}
-        </p>
+      <div className="punchcard__main">
+        <ClockRing
+          progress={progress}
+          over={progress > 1}
+          state={mode}
+          action={primary}
+          disabled={!allowed[primary.type]}
+          busy={busy}
+          onAction={() => onPunch(primary.type)}
+        />
 
-        {(today?.periods?.length > 0 || openSegment) && (
-          <div style={{ marginTop: '1.1rem' }}>
-            <DayTimeline periods={today?.periods ?? []} openSegment={openSegment} now={serverNow} />
+        <div className="punchcard__readout">
+          <span className="hero-label">Tiempo trabajado hoy</span>
+          <span
+            className="hero-value"
+            role="timer"
+            aria-label={`Tiempo trabajado hoy: ${formatHMS(workedTodayMs)}`}
+          >
+            {formatHMS(workedTodayMs)}
+          </span>
+
+          <p className="hero-note">
+            {mode === 'working' && <>Desde las {formatTimeES(lastEventDate)}</>}
+            {mode === 'paused' && (
+              <>
+                Descanso actual <span className="tnum">{formatHMS(currentBreakMs)}</span>
+              </>
+            )}
+            {mode === 'stale' && <>El último marcaje es del {formatTimeES(lastEventDate)}</>}
+            {mode === 'out' && (workedTodayMs > 0 ? <>Jornada finalizada</> : <>Sin fichar todavía</>)}
+          </p>
+
+          <p className="hero-target">
+            {progress >= 1 ? (
+              <>
+                Jornada completa · <strong>{formatHMS(workedTodayMs - dailyTargetMs)}</strong> por encima
+              </>
+            ) : (
+              <>
+                Quedan <strong>{formatHMS(remainingMs)}</strong> de las{' '}
+                {formatHMS(dailyTargetMs)} previstas
+              </>
+            )}
+          </p>
+
+          <div className="punchcard__secondary">
+            {/* El descanso solo aparece cuando la jornada está abierta: ofrecerlo
+                apagado el resto del tiempo es ruido. */}
+            {allowed.pause_start && (
+              <button
+                type="button"
+                className="btn btn--secondary"
+                disabled={busy}
+                onClick={() => onPunch('pause_start')}
+              >
+                <IconPause size={16} />
+                Iniciar descanso
+              </button>
+            )}
+            {allowed.pause_end && (
+              <button
+                type="button"
+                className="btn btn--secondary"
+                disabled={busy}
+                onClick={() => onPunch('pause_end')}
+              >
+                <IconPlay size={16} />
+                Fin del descanso
+              </button>
+            )}
+            {onManualEntry && (
+              <button type="button" className="btn btn--ghost" onClick={onManualEntry}>
+                <IconEdit size={16} />
+                Registrar jornada a mano
+              </button>
+            )}
           </div>
-        )}
+        </div>
       </div>
 
-      <div className="punchcard__actions">
-        {ACTIONS.map(({ type, label, cls, Icon }) => {
-          const can = !!allowed[type];
-          return (
-            <button
-              key={type}
-              type="button"
-              className={`punch punch--${cls}${can ? ' is-allowed' : ''}`}
-              disabled={busy || !can}
-              onClick={() => onPunch(type)}
-            >
-              <Icon size={18} />
-              {label}
-            </button>
-          );
-        })}
-      </div>
+      {(today?.periods?.length > 0 || openSegment) && (
+        <div className="punchcard__timeline">
+          <DayTimeline periods={today?.periods ?? []} openSegment={openSegment} now={serverNow} />
+        </div>
+      )}
 
       <p className="punchcard__note">
         Los marcajes se sellan con la hora del servidor (UTC), no con la de este equipo, y una vez

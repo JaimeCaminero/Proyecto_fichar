@@ -4,6 +4,8 @@ import { query, withTransaction } from '../db/pool.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { validate, clockEventTypeSchema } from '../middleware/validate.js';
 import { audit } from '../services/audit.js';
+import { insertJourney } from '../services/journey.js';
+import { journeySchema } from './clock.js';
 
 export const correctionsRouter = Router();
 
@@ -109,6 +111,52 @@ correctionsRouter.post('/', validate(correctionSchema), async (req, res, next) =
     res.status(201).json({
       ok: true,
       event: { id: created.id, type: created.type, eventTime: created.event_time },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------- Alta manual de una jornada completa de un empleado ----------
+// Equivalente al "nuevo registro" de Kimai: un día, hora de entrada, hora de
+// salida y pausa de comida opcional. Internamente genera los 2 o 4 marcajes
+// correspondientes, todos como 'correction' y bajo una sola entrada de auditoría.
+const journeyForEmployeeSchema = journeySchema.extend({
+  userId: z.coerce.number().int().positive(),
+  orgId: z.coerce.number().int().positive().optional(), // solo superadmin
+});
+
+correctionsRouter.post('/journey', validate(journeyForEmployeeSchema), async (req, res, next) => {
+  try {
+    const orgId = resolveOrgScope(req, req.body.orgId);
+    if (!orgId) return res.status(400).json({ error: 'Falta orgId' });
+
+    const result = await withTransaction(async (client) => {
+      const userRes = await client.query('SELECT id, org_id FROM users WHERE id = $1', [
+        req.body.userId,
+      ]);
+      const target = userRes.rows[0];
+      if (!target || target.org_id !== orgId) {
+        const err = new Error('Empleado no encontrado en tu organización');
+        err.statusCode = 404;
+        throw err;
+      }
+
+      return insertJourney(client, {
+        orgId,
+        targetUserId: req.body.userId,
+        actorUserId: req.currentUser.id,
+        selfService: false,
+        input: req.body,
+        request: { ip: req.ip, userAgent: req.get('user-agent') },
+      });
+    });
+
+    res.status(201).json({
+      ok: true,
+      workedMs: result.workedMs,
+      breakMs: result.breakMs,
+      endsNextDay: result.endsNextDay,
     });
   } catch (err) {
     next(err);

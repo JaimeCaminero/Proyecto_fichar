@@ -29,6 +29,66 @@ function toMs(t) {
   return new Date(t).getTime();
 }
 
+/**
+ * Desplazamiento de una zona horaria (en ms) en un instante concreto.
+ * Se obtiene de `Intl`, así que sigue las reglas reales de horario de verano sin
+ * necesidad de una tabla propia ni de una dependencia externa.
+ */
+function zoneOffsetMs(date, timeZone) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    hour12: false,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  })
+    .formatToParts(date)
+    .reduce((acc, p) => ((acc[p.type] = p.value), acc), {});
+
+  const asIfUtc = Date.UTC(
+    Number(parts.year),
+    Number(parts.month) - 1,
+    Number(parts.day),
+    // `hour12: false` puede devolver "24" para medianoche en algunos entornos.
+    Number(parts.hour) % 24,
+    Number(parts.minute),
+    Number(parts.second)
+  );
+  return asIfUtc - date.getTime();
+}
+
+/**
+ * Convierte una hora de pared («14 de agosto a las 08:00 en Madrid») al instante
+ * UTC que le corresponde.
+ *
+ * Es lo que necesita el registro manual de jornada: el formulario recoge la hora
+ * del reloj de la pared y en base de datos todo se guarda en UTC. Interpretarla
+ * como UTC directamente desplazaría cada marcaje una o dos horas según la época
+ * del año.
+ *
+ * @param {string} dateStr 'YYYY-MM-DD'
+ * @param {string} timeStr 'HH:MM'
+ * @returns {Date}
+ */
+export function wallTimeToUtc(dateStr, timeStr, timeZone = 'Europe/Madrid') {
+  const naive = new Date(`${dateStr}T${timeStr}:00Z`);
+  if (Number.isNaN(naive.getTime())) {
+    throw new Error(`Fecha u hora no válidas: ${dateStr} ${timeStr}`);
+  }
+
+  // Primera aproximación con el desplazamiento en el instante provisional y
+  // segunda pasada porque el desplazamiento puede cambiar entre ambos (las noches
+  // en que se cambia la hora). Con dos iteraciones converge siempre.
+  const first = zoneOffsetMs(naive, timeZone);
+  let utc = new Date(naive.getTime() - first);
+  const second = zoneOffsetMs(utc, timeZone);
+  if (second !== first) utc = new Date(naive.getTime() - second);
+  return utc;
+}
+
 /** Devuelve una función que da la clave de día civil (YYYY-MM-DD) en una zona horaria. */
 export function dayKeyFn(timeZone = 'Europe/Madrid') {
   const fmt = new Intl.DateTimeFormat('en-CA', {

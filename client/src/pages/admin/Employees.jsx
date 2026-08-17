@@ -5,6 +5,7 @@ import { useOrgScope } from '../../hooks/useOrgScope.js';
 import OrgPicker from '../../components/OrgPicker.jsx';
 import { Alert, EmptyRow, Field, Modal, PageHead } from '../../components/Ui.jsx';
 import {
+  IconAlert,
   IconCheck,
   IconEdit,
   IconKey,
@@ -187,7 +188,12 @@ export default function Employees() {
                     <Field label="Correo electrónico" required htmlFor="email" hint="Ahí recibirá la invitación.">
                       <input id="email" type="email" required value={form.email} onChange={set('email')} />
                     </Field>
-                    <Field label="NIF / NIE" required htmlFor="nif">
+                    <Field
+                      label="NIF / NIE"
+                      required
+                      htmlFor="nif"
+                      hint="Se comprueba la letra de control: aparece impreso en el informe para la Inspección."
+                    >
                       <input id="nif" required placeholder="12345678Z" value={form.nifNie} onChange={set('nifNie')} />
                     </Field>
                     <Field label="Tipo de contrato" htmlFor="contract">
@@ -253,7 +259,19 @@ export default function Employees() {
                             <div className="strong">{u.fullName}</div>
                             <div className="muted small">{u.email}</div>
                           </td>
-                          <td className="time">{u.nifNie || '—'}</td>
+                          <td className="time">
+                            {u.nifNie || '—'}
+                            {u.nifValid === false && (
+                              <div
+                                className="pill pill--danger"
+                                style={{ marginTop: '0.2rem' }}
+                                title="La letra de control no corresponde a estos dígitos. Corrígelo: este dato se imprime en el informe para la Inspección."
+                              >
+                                <IconAlert size={12} />
+                                Revisar
+                              </div>
+                            )}
+                          </td>
                           <td>
                             {u.contractType}
                             <div className="muted small">{u.weeklyHours} h/semana</div>

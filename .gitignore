@@ -1,10 +1,26 @@
 node_modules/
 dist/
-.env
-*.log
-.DS_Store
 coverage/
 uploads/
+
+# ---- Secretos ----
+# Ningún .env entra en git. Solo las plantillas .example, y siempre con los
+# valores vacíos. Si necesitas otra variante (.env.local, .env.production…),
+# también queda fuera por el patrón de abajo.
+.env
+.env.*
+!.env.example
+!*.env.example
+
+# Configuración de rclone para las copias fuera del servidor
+rclone.conf
+
+# ---- Datos y volcados ----
 deploy/data/
+deploy/backups/
+
+# ---- Logs y artefactos ----
+*.log
 *.err
 server/verify.*
+.DS_Store

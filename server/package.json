@@ -12,6 +12,8 @@
     "start": "node src/index.js",
     "migrate": "node src/db/migrate.js",
     "seed": "node src/db/seed.js",
+    "purge": "node src/db/purge.js",
+    "purge:apply": "node src/db/purge.js --apply",
     "test": "node --test \"tests/**/*.test.js\"",
     "smoke": "node scripts/smoke.mjs"
   },

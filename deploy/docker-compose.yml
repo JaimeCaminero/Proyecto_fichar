@@ -42,6 +42,9 @@ services:
       SMTP_PASS: ${SMTP_PASS}
       SMTP_FROM: ${SMTP_FROM}
       EMAIL_DEV_LOG: "false"
+      # Plazo real de conservación. La base de datos impide por sí misma borrar
+      # nada de menos de 48 meses, así que este valor no puede bajar del mínimo.
+      RETENTION_MONTHS: ${RETENTION_MONTHS:-51}
     networks:
       - internal
       - web
@@ -60,7 +63,7 @@ services:
       PGPASSWORD: ${DB_PASSWORD}
       POSTGRES_DB: ${DB_NAME:-fichaje}
       PGDATABASE: ${DB_NAME:-fichaje}
-      RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-1500}
+      RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-1600}
       # Hora del volcado diario (formato HH:MM, hora del contenedor = UTC).
       BACKUP_AT: ${BACKUP_AT:-03:30}
     volumes:
@@ -82,6 +85,45 @@ services:
         done
     networks:
       - internal
+
+  # Réplica de las copias fuera del servidor. Los volcados locales no protegen de
+  # perder el VPS, y la retención de 4 años es una obligación legal.
+  # Se desactiva solo si OFFSITE_REMOTE está vacío.
+  backup-offsite:
+    image: rclone/rclone:latest
+    restart: unless-stopped
+    depends_on:
+      - backup
+    environment:
+      OFFSITE_REMOTE: ${OFFSITE_REMOTE:-}
+      OFFSITE_AT: ${OFFSITE_AT:-04:30}
+      RCLONE_CONFIG_BASE64: ${RCLONE_CONFIG_BASE64:-}
+    volumes:
+      - ./offsite.sh:/usr/local/bin/offsite.sh:ro
+      - ./backups:/backups:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        if [ -n "$$RCLONE_CONFIG_BASE64" ]; then
+          mkdir -p /config/rclone
+          echo "$$RCLONE_CONFIG_BASE64" | base64 -d > /config/rclone/rclone.conf
+          echo "[offsite] configuración de rclone cargada"
+        fi
+        if [ -z "$$OFFSITE_REMOTE" ]; then
+          echo "[offsite] OFFSITE_REMOTE vacío: réplica externa DESACTIVADA."
+          echo "[offsite] AVISO: las copias solo existen en este servidor."
+        else
+          echo "[offsite] Programado a diario a las $$OFFSITE_AT (UTC) hacia $$OFFSITE_REMOTE"
+        fi
+        while true; do
+          if [ -n "$$OFFSITE_REMOTE" ] && [ "$$(date +%H:%M)" = "$$OFFSITE_AT" ]; then
+            sh /usr/local/bin/offsite.sh || echo "[offsite] fallo en la réplica"
+            sleep 90
+          fi
+          sleep 30
+        done
+    networks:
+      - web
 
   caddy:
     image: caddy:2-alpine

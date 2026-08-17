@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isValidCif, isValidNifNie, normalizeId } from '../services/spanishId.js';
 
 /**
  * Valida req[part] (body|query|params) con un esquema zod.
@@ -31,6 +32,25 @@ export const passwordSchema = z
 
 export const emailSchema = z.string().trim().toLowerCase().email('Email no válido').max(254);
 
-export const nifRegex = /^[0-9XYZ][0-9]{6,7}[A-Z]$/i;
+/**
+ * NIF o NIE con el dígito de control comprobado.
+ *
+ * La versión anterior solo miraba la forma, así que un NIF mal teclado pasaba y
+ * terminaba impreso en el informe que se entrega a la Inspección. Se normaliza
+ * (mayúsculas, sin puntos ni guiones) antes de validar, para que dé igual cómo lo
+ * escriba quien rellena el formulario.
+ */
+export const nifNieSchema = z
+  .string()
+  .trim()
+  .transform(normalizeId)
+  .refine(isValidNifNie, 'NIF/NIE no válido: revisa la letra de control');
+
+/** CIF con el carácter de control comprobado. */
+export const cifSchema = z
+  .string()
+  .trim()
+  .transform(normalizeId)
+  .refine(isValidCif, 'CIF no válido: revisa el dígito o la letra de control');
 
 export const clockEventTypeSchema = z.enum(['in', 'pause_start', 'pause_end', 'out']);

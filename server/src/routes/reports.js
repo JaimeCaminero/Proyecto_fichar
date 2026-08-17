@@ -5,6 +5,10 @@ import { requireAuth, requireRole } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { buildReportData, reportToCsv, reportToPdfStream } from '../services/reportService.js';
 import { audit } from '../services/audit.js';
+import { dailyBreakdown, dayKeyFn, msToHoursMinutes, msToDecimalHours } from '../services/timeCalc.js';
+import { stateFromLastEvent } from '../services/clockState.js';
+
+const TZ = 'Europe/Madrid';
 
 export const reportsRouter = Router();
 
@@ -46,6 +50,188 @@ async function streamReport(res, { org, user, month, format }) {
   res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
   reportToPdfStream(data).pipe(res);
 }
+
+// ---------- Panel de control de la organización (administración) ----------
+// Responde a lo primero que pregunta quien gestiona una plantilla: quién está
+// trabajando ahora, cuánto lleva cada uno este mes y qué jornadas están sin
+// cerrar. Sin esto el administrador tenía que ir empleado por empleado.
+const overviewSchema = z.object({
+  month: monthSchema.optional(),
+  orgId: z.coerce.number().int().positive().optional(), // solo superadmin
+});
+
+reportsRouter.get(
+  '/overview',
+  requireRole('admin', 'superadmin'),
+  validate(overviewSchema, 'query'),
+  async (req, res, next) => {
+    try {
+      const orgId =
+        req.currentUser.role === 'superadmin'
+          ? req.validatedQuery.orgId ?? null
+          : req.currentUser.org_id;
+      if (!orgId) return res.status(400).json({ error: 'Falta orgId' });
+
+      const now = new Date();
+      const month =
+        req.validatedQuery.month ||
+        `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
+
+      const { rows: people } = await query(
+        `SELECT id, full_name, email, role, status, weekly_hours
+           FROM users
+          WHERE org_id = $1 AND status <> 'disabled'
+          ORDER BY full_name ASC`,
+        [orgId]
+      );
+
+      // Una sola consulta para toda la plantilla, con el día de margen que
+      // necesitan los turnos nocturnos.
+      const { rows: events } = await query(
+        `SELECT user_id, type, event_time FROM clock_events
+          WHERE org_id = $1
+            AND event_time >= (($2::date) - INTERVAL '1 day')
+            AND event_time < (($2::date) + INTERVAL '1 month' + INTERVAL '1 day')
+          ORDER BY event_time ASC, id ASC`,
+        [orgId, `${month}-01`]
+      );
+
+      // Último marcaje de cada persona, sin limitarse al mes: si alguien entró
+      // ayer y no ha salido, su estado actual sigue siendo "trabajando".
+      const { rows: lastEvents } = await query(
+        `SELECT DISTINCT ON (user_id) user_id, type, event_time
+           FROM clock_events
+          WHERE org_id = $1
+          ORDER BY user_id, event_time DESC, id DESC`,
+        [orgId]
+      );
+      const lastByUser = new Map(lastEvents.map((e) => [e.user_id, e]));
+
+      const byUser = new Map();
+      for (const ev of events) {
+        if (!byUser.has(ev.user_id)) byUser.set(ev.user_id, []);
+        byUser.get(ev.user_id).push(ev);
+      }
+
+      const todayKey = dayKeyFn(TZ)(now);
+      let orgWorkedMs = 0;
+      let openJourneys = 0;
+      let workingNow = 0;
+
+      const staff = people.map((p) => {
+        const days = dailyBreakdown(byUser.get(p.id) ?? [], { timeZone: TZ, month });
+        const monthMs = days.reduce((acc, d) => acc + d.workedMs, 0);
+        const today = days.find((d) => d.date === todayKey);
+        const incidents = days.filter((d) => d.incomplete || d.review);
+
+        const last = lastByUser.get(p.id) ?? null;
+        const state = stateFromLastEvent(last?.type);
+        if (state !== 'out') workingNow++;
+        orgWorkedMs += monthMs;
+        openJourneys += incidents.filter((d) => d.incomplete).length;
+
+        return {
+          id: p.id,
+          fullName: p.full_name,
+          email: p.email,
+          role: p.role,
+          status: p.status,
+          weeklyHours: Number(p.weekly_hours),
+          state,
+          since: last?.event_time ?? null,
+          todayMs: today?.workedMs ?? 0,
+          today: msToHoursMinutes(today?.workedMs ?? 0),
+          monthMs,
+          month: msToHoursMinutes(monthMs),
+          monthDecimal: msToDecimalHours(monthMs),
+          incidentDays: incidents.map((d) => d.date),
+        };
+      });
+
+      res.json({
+        month,
+        generatedAt: now.toISOString(),
+        totals: {
+          people: staff.length,
+          workingNow,
+          openJourneys,
+          worked: msToHoursMinutes(orgWorkedMs),
+          workedDecimal: msToDecimalHours(orgWorkedMs),
+        },
+        staff,
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// ---------- Informe de toda la plantilla en un ZIP de CSV ----------
+// La Inspección no pide un empleado, pide el registro de la plantilla en un
+// periodo. Se entrega como un único CSV con una sección por persona.
+reportsRouter.get(
+  '/organization',
+  requireRole('admin', 'superadmin'),
+  validate(
+    z.object({ month: monthSchema, orgId: z.coerce.number().int().positive().optional() }),
+    'query'
+  ),
+  async (req, res, next) => {
+    try {
+      const { month } = req.validatedQuery;
+      const orgId =
+        req.currentUser.role === 'superadmin'
+          ? req.validatedQuery.orgId ?? null
+          : req.currentUser.org_id;
+      if (!orgId) return res.status(400).json({ error: 'Falta orgId' });
+
+      const orgRes = await query('SELECT * FROM organizations WHERE id = $1', [orgId]);
+      const org = orgRes.rows[0];
+      if (!org) return res.status(404).json({ error: 'Organización no encontrada' });
+
+      const { rows: people } = await query(
+        `SELECT id, full_name, nif_nie, contract_type, weekly_hours
+           FROM users WHERE org_id = $1 AND role <> 'superadmin'
+          ORDER BY full_name ASC`,
+        [orgId]
+      );
+
+      const parts = [];
+      for (const user of people) {
+        const { rows: events } = await query(
+          `SELECT type, event_time FROM clock_events
+            WHERE user_id = $1
+              AND event_time >= (($2::date) - INTERVAL '1 day')
+              AND event_time < (($2::date) + INTERVAL '1 month' + INTERVAL '1 day')
+            ORDER BY event_time ASC, id ASC`,
+          [user.id, `${month}-01`]
+        );
+        parts.push(reportToCsv(buildReportData({ org, user, events, month })));
+      }
+
+      await withTransaction(async (client) => {
+        await audit(client, {
+          orgId,
+          actorUserId: req.currentUser.id,
+          action: 'report_generate',
+          entity: 'report',
+          newValue: { month, format: 'csv', scope: 'organization', people: people.length },
+          reason: 'Generación del informe de toda la plantilla',
+        });
+      });
+
+      const safeOrg = org.name.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]+/g, '_');
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="registro_jornada_${safeOrg}_${month}.csv"`
+      );
+      res.send('﻿' + parts.join('\r\n\r\n' + '='.repeat(60) + '\r\n\r\n'));
+    } catch (err) {
+      next(err);
+    }
+  }
+);
 
 // ---------- Informe de un empleado (administración) ----------
 const employeeReportSchema = z.object({

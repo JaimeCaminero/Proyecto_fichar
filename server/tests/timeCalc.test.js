@@ -6,6 +6,7 @@ import {
   dailyBreakdown,
   msToHoursMinutes,
   msToDecimalHours,
+  wallTimeToUtc,
 } from '../src/services/timeCalc.js';
 
 const H = 3600000;
@@ -187,6 +188,44 @@ describe('dailyBreakdown', () => {
     // The shift started on 31/07 belongs to July, not to August
     assert.deepEqual(rows.map((r) => r.date), ['2026-08-03']);
     assert.equal(rows[0].workedMs, 8 * H);
+  });
+});
+
+describe('wallTimeToUtc (Europe/Madrid)', () => {
+  it('applies the summer offset (CEST, UTC+2)', () => {
+    // 14/08 08:00 in Madrid is 06:00 UTC
+    assert.equal(wallTimeToUtc('2026-08-14', '08:00').toISOString(), '2026-08-14T06:00:00.000Z');
+  });
+
+  it('applies the winter offset (CET, UTC+1)', () => {
+    // 15/01 08:00 in Madrid is 07:00 UTC
+    assert.equal(wallTimeToUtc('2026-01-15', '08:00').toISOString(), '2026-01-15T07:00:00.000Z');
+  });
+
+  it('handles the spring-forward night (clocks jump 02:00 -> 03:00)', () => {
+    // On 29/03/2026 Spain moves to CEST. 01:30 is still CET, 04:00 already CEST.
+    assert.equal(wallTimeToUtc('2026-03-29', '01:30').toISOString(), '2026-03-29T00:30:00.000Z');
+    assert.equal(wallTimeToUtc('2026-03-29', '04:00').toISOString(), '2026-03-29T02:00:00.000Z');
+  });
+
+  it('handles the autumn fall-back night (clocks go 03:00 -> 02:00)', () => {
+    // On 25/10/2026 Spain returns to CET. 01:00 is CEST, 04:00 already CET.
+    assert.equal(wallTimeToUtc('2026-10-25', '01:00').toISOString(), '2026-10-24T23:00:00.000Z');
+    assert.equal(wallTimeToUtc('2026-10-25', '04:00').toISOString(), '2026-10-25T03:00:00.000Z');
+  });
+
+  it('round-trips with the civil day key', () => {
+    // A night shift starting at 22:00 must still belong to its own civil day
+    const start = wallTimeToUtc('2026-08-14', '22:00');
+    const days = computeDays([
+      { type: 'in', event_time: start.toISOString() },
+      { type: 'out', event_time: new Date(start.getTime() + 8 * H).toISOString() },
+    ]);
+    assert.equal(days.get('2026-08-14').workedMs, 8 * H);
+  });
+
+  it('rejects malformed input instead of producing an Invalid Date', () => {
+    assert.throws(() => wallTimeToUtc('no-es-fecha', '08:00'));
   });
 });
 

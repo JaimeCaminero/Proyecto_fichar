@@ -3,10 +3,13 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import Brand from '../../components/Brand.jsx';
 import {
   IconBuilding,
+  IconCalendarPlus,
   IconClock,
   IconEdit,
   IconFile,
+  IconGauge,
   IconLogout,
+  IconSettings,
   IconShield,
   IconUsers,
 } from '../../components/Icons.jsx';
@@ -40,6 +43,13 @@ export default function AdminLayout() {
           <Brand tone="light" size={30} as={Link} to="/admin" />
         </div>
 
+        <div className="sidebar__group">
+          <NavLink className={link} to="/admin" end>
+            <IconGauge size={17} />
+            Panel de control
+          </NavLink>
+        </div>
+
         {user?.role === 'superadmin' && (
           <div className="sidebar__group">
             <span className="sidebar__label">Plataforma</span>
@@ -56,6 +66,10 @@ export default function AdminLayout() {
             <IconUsers size={17} />
             Empleados
           </NavLink>
+          <NavLink className={link} to="/admin/journeys">
+            <IconCalendarPlus size={17} />
+            Registro manual
+          </NavLink>
           <NavLink className={link} to="/admin/corrections">
             <IconEdit size={17} />
             Subsanaciones
@@ -69,6 +83,18 @@ export default function AdminLayout() {
             Auditoría
           </NavLink>
         </div>
+
+        {/* Solo el administrador de una organización: el superadmin no tiene una
+            propia, las gestiona todas desde «Organizaciones». */}
+        {user?.role === 'admin' && (
+          <div className="sidebar__group">
+            <span className="sidebar__label">Mi empresa</span>
+            <NavLink className={link} to="/admin/organization">
+              <IconSettings size={17} />
+              Datos y ajustes
+            </NavLink>
+          </div>
+        )}
 
         {/* El superadmin no tiene organización, así que no ficha: no le mostramos
             un enlace que solo le llevaría a una pantalla que no le aplica. */}

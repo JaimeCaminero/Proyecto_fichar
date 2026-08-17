@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { query, withTransaction } from '../db/pool.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
-import { validate, emailSchema } from '../middleware/validate.js';
+import { validate, emailSchema, cifSchema, nifNieSchema } from '../middleware/validate.js';
 import { generateToken, sha256 } from '../utils/crypto.js';
 import { sendInviteEmail } from '../services/email.js';
 import { audit } from '../services/audit.js';
@@ -10,42 +10,154 @@ import { config } from '../config.js';
 
 export const orgsRouter = Router();
 
-// Solo el superadmin gestiona organizaciones
-orgsRouter.use(requireAuth, requireRole('superadmin'));
+orgsRouter.use(requireAuth);
 
-const cifSchema = z
+const timeSchema = z
   .string()
-  .trim()
-  .toUpperCase()
-  .regex(/^[A-Z][0-9]{7}[0-9A-J]$/, 'CIF no válido (formato: letra + 7 dígitos + dígito/letra de control)');
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Hora con formato HH:MM');
 
 const orgSchema = z.object({
   name: z.string().trim().min(2).max(150),
   legalName: z.string().trim().min(2).max(200),
   cif: cifSchema,
   ccc: z.string().trim().max(30).optional().default(''),
+  selfEntryEnabled: z.coerce.boolean().optional(),
+  lunchStart: timeSchema.optional(),
+  lunchEnd: timeSchema.optional(),
 });
+
+const ORG_SELECT = `id, name, legal_name, cif, ccc, self_entry_enabled,
+                    to_char(lunch_start, 'HH24:MI') AS lunch_start,
+                    to_char(lunch_end,   'HH24:MI') AS lunch_end, created_at`;
+
+function toOrgDto(r) {
+  return {
+    id: r.id,
+    name: r.name,
+    legalName: r.legal_name,
+    cif: r.cif,
+    ccc: r.ccc,
+    selfEntryEnabled: r.self_entry_enabled,
+    lunchStart: r.lunch_start,
+    lunchEnd: r.lunch_end,
+    userCount: r.user_count !== undefined ? Number(r.user_count) : undefined,
+    createdAt: r.created_at,
+  };
+}
+
+// ---------- Mi organización (administrador de organización) ----------
+// El administrador gestiona su empresa: sus datos encabezan cada informe que
+// entrega a la Inspección, así que tiene que poder corregirlos sin depender del
+// superadministrador de la plataforma.
+orgsRouter.get('/mine', requireRole('admin'), async (req, res, next) => {
+  try {
+    const { rows } = await query(
+      `SELECT ${ORG_SELECT},
+              (SELECT COUNT(*) FROM users u WHERE u.org_id = o.id AND u.status <> 'disabled') AS user_count
+         FROM organizations o WHERE id = $1`,
+      [req.currentUser.org_id]
+    );
+    if (!rows[0]) return res.status(404).json({ error: 'Organización no encontrada' });
+    res.json({ organization: toOrgDto(rows[0]) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** Aplica los cambios de una organización y los deja en la auditoría. */
+async function updateOrganization(client, { orgId, body, actorUserId, reason }) {
+  const { rows } = await client.query(
+    `SELECT ${ORG_SELECT} FROM organizations WHERE id = $1 FOR UPDATE`,
+    [orgId]
+  );
+  const before = rows[0];
+  if (!before) {
+    const err = new Error('Organización no encontrada');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  // Los ajustes son opcionales: si no vienen en la petición se conservan.
+  const next = {
+    name: body.name,
+    legalName: body.legalName,
+    cif: body.cif,
+    ccc: body.ccc ?? '',
+    selfEntryEnabled: body.selfEntryEnabled ?? before.self_entry_enabled,
+    lunchStart: body.lunchStart ?? before.lunch_start,
+    lunchEnd: body.lunchEnd ?? before.lunch_end,
+  };
+
+  if (next.lunchEnd <= next.lunchStart) {
+    const err = new Error('El fin de la pausa de comida debe ser posterior a su inicio');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  await client.query(
+    `UPDATE organizations
+        SET name=$1, legal_name=$2, cif=$3, ccc=$4,
+            self_entry_enabled=$5, lunch_start=$6, lunch_end=$7, updated_at=NOW()
+      WHERE id=$8`,
+    [
+      next.name, next.legalName, next.cif, next.ccc,
+      next.selfEntryEnabled, next.lunchStart, next.lunchEnd, orgId,
+    ]
+  );
+
+  await audit(client, {
+    orgId,
+    actorUserId,
+    action: 'org_update',
+    entity: 'organization',
+    entityId: orgId,
+    oldValue: {
+      name: before.name,
+      legalName: before.legal_name,
+      cif: before.cif,
+      ccc: before.ccc,
+      selfEntryEnabled: before.self_entry_enabled,
+      lunchStart: before.lunch_start,
+      lunchEnd: before.lunch_end,
+    },
+    newValue: next,
+    reason,
+  });
+}
+
+// ---------- Editar mi organización (administrador de organización) ----------
+orgsRouter.put('/mine', requireRole('admin'), validate(orgSchema), async (req, res, next) => {
+  try {
+    await withTransaction((client) =>
+      updateOrganization(client, {
+        orgId: req.currentUser.org_id,
+        body: req.body,
+        actorUserId: req.currentUser.id,
+        reason: 'Actualización de datos y ajustes de la organización por su administración',
+      })
+    );
+    res.json({ ok: true });
+  } catch (err) {
+    if (err.code === '23505') {
+      return res.status(409).json({ error: 'Ya existe otra organización con ese CIF' });
+    }
+    next(err);
+  }
+});
+
+// A partir de aquí, solo el superadmin de la plataforma
+orgsRouter.use(requireRole('superadmin'));
 
 // ---------- Listar organizaciones ----------
 orgsRouter.get('/', async (req, res, next) => {
   try {
     const { rows } = await query(
-      `SELECT o.id, o.name, o.legal_name, o.cif, o.ccc, o.created_at,
+      `SELECT ${ORG_SELECT},
               (SELECT COUNT(*) FROM users u WHERE u.org_id = o.id AND u.status <> 'disabled') AS user_count
        FROM organizations o
        ORDER BY o.created_at DESC`
     );
-    res.json({
-      organizations: rows.map((r) => ({
-        id: r.id,
-        name: r.name,
-        legalName: r.legal_name,
-        cif: r.cif,
-        ccc: r.ccc,
-        userCount: Number(r.user_count),
-        createdAt: r.created_at,
-      })),
-    });
+    res.json({ organizations: rows.map(toOrgDto) });
   } catch (err) {
     next(err);
   }
@@ -55,7 +167,9 @@ orgsRouter.get('/', async (req, res, next) => {
 const createOrgSchema = orgSchema.extend({
   adminEmail: emailSchema,
   adminName: z.string().trim().min(2).max(150),
-  adminNif: z.string().trim().max(20).optional().default(''),
+  // El NIF del administrador puede quedar en blanco al crear la organización
+  // (a veces no se tiene todavía), pero si se indica tiene que ser correcto.
+  adminNif: z.union([nifNieSchema, z.literal('')]).optional().default(''),
 });
 
 orgsRouter.post('/', validate(createOrgSchema), async (req, res, next) => {
@@ -124,41 +238,14 @@ orgsRouter.put('/:id', validate(orgSchema), async (req, res, next) => {
     const orgId = Number(req.params.id);
     if (!Number.isInteger(orgId)) return res.status(400).json({ error: 'ID no válido' });
 
-    await withTransaction(async (client) => {
-      const { rows } = await client.query(
-        'SELECT id, name, legal_name, cif, ccc FROM organizations WHERE id = $1 FOR UPDATE',
-        [orgId]
-      );
-      const before = rows[0];
-      if (!before) {
-        const err = new Error('Organización no encontrada');
-        err.statusCode = 404;
-        throw err;
-      }
-
-      const { name, legalName, cif, ccc } = req.body;
-      await client.query(
-        `UPDATE organizations SET name=$1, legal_name=$2, cif=$3, ccc=$4, updated_at=NOW()
-         WHERE id=$5`,
-        [name, legalName, cif, ccc, orgId]
-      );
-
-      await audit(client, {
+    await withTransaction((client) =>
+      updateOrganization(client, {
         orgId,
+        body: req.body,
         actorUserId: req.currentUser.id,
-        action: 'org_update',
-        entity: 'organization',
-        entityId: orgId,
-        oldValue: {
-          name: before.name,
-          legalName: before.legal_name,
-          cif: before.cif,
-          ccc: before.ccc,
-        },
-        newValue: { name, legalName, cif, ccc },
         reason: 'Actualización de datos de la organización',
-      });
-    });
+      })
+    );
 
     res.json({ ok: true });
   } catch (err) {

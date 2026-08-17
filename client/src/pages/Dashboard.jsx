@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api/client.js';
+import { useAuth } from '../context/AuthContext.jsx';
 import Layout from '../components/Layout.jsx';
 import PunchCard from '../components/PunchCard.jsx';
+import JourneyForm from '../components/JourneyForm.jsx';
 import { Alert, EmptyRow, PageHead } from '../components/Ui.jsx';
 import { IconClock, IconDownload, IconHistory } from '../components/Icons.jsx';
 import { formatTimeES, madridDayKey } from '../utils/time.js';
@@ -26,12 +28,15 @@ function currentMonth() {
 }
 
 export default function Dashboard() {
+  const { user } = useAuth();
   const [status, setStatus] = useState(null);
   const [history, setHistory] = useState([]);
   const [summary, setSummary] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
+  const [manualError, setManualError] = useState('');
   const [now, setNow] = useState(() => new Date());
   // Desfase entre el reloj del equipo y la hora oficial del servidor, recalculado
   // en cada carga: lo que se muestra en pantalla no depende del reloj local.
@@ -75,6 +80,21 @@ export default function Dashboard() {
     }
   }
 
+  async function submitJourney(payload) {
+    setManualError('');
+    setBusy(true);
+    try {
+      await api('POST', '/api/clock/journey', payload);
+      setManualOpen(false);
+      setNotice('Jornada registrada. Queda marcada como alta manual y visible para tu administración.');
+      await refresh();
+    } catch (err) {
+      setManualError(err.details?.[0]?.message || err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function downloadMine(format) {
     // GET no lleva CSRF; la cookie de sesión viaja igual y el servidor limita el
     // informe a los datos de quien lo pide.
@@ -104,9 +124,25 @@ export default function Dashboard() {
         status={status}
         today={today}
         serverNow={serverNow}
+        weeklyHours={user?.weeklyHours ?? 40}
         busy={busy}
         onPunch={punch}
+        onManualEntry={user?.org?.selfEntryEnabled ? () => { setManualError(''); setManualOpen(true); } : null}
       />
+
+      {manualOpen && (
+        <JourneyForm
+          title="Registrar una jornada"
+          lunch={{
+            start: user?.org?.lunchStart ?? '14:00',
+            end: user?.org?.lunchEnd ?? '15:00',
+          }}
+          busy={busy}
+          error={manualError}
+          onSubmit={submitJourney}
+          onClose={() => setManualOpen(false)}
+        />
+      )}
 
       <div className="stats" style={{ margin: '1.4rem 0' }}>
         <div className="stat">

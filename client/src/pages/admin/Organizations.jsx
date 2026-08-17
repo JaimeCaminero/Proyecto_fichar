@@ -99,8 +99,13 @@ export default function Organizations() {
                 <Field label="Razón social" required htmlFor="o-legal">
                   <input id="o-legal" required value={form.legalName} onChange={set('legalName')} />
                 </Field>
-                <Field label="CIF" required htmlFor="o-cif" hint="Letra + 7 dígitos + dígito o letra de control.">
-                  <input id="o-cif" required placeholder="B12345678" value={form.cif} onChange={set('cif')} />
+                <Field
+                  label="CIF"
+                  required
+                  htmlFor="o-cif"
+                  hint="Se comprueba el dígito de control, así que un CIF mal teclado no entra."
+                >
+                  <input id="o-cif" required placeholder="B12345674" value={form.cif} onChange={set('cif')} />
                 </Field>
                 <Field label="Código de Cuenta de Cotización" htmlFor="o-ccc">
                   <input id="o-ccc" value={form.ccc} onChange={set('ccc')} />

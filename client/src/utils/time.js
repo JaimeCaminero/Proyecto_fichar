@@ -15,6 +15,13 @@ export function madridDayKey(date) {
   return MADRID_DAY_FMT.format(date);
 }
 
+/** Duración en ms como «7h 30m». Para totales, no para contadores en vivo. */
+export function formatHM(ms) {
+  const totalMin = Math.round(Math.abs(ms) / 60000);
+  const sign = ms < 0 ? '-' : '';
+  return `${sign}${Math.floor(totalMin / 60)}h ${String(totalMin % 60).padStart(2, '0')}m`;
+}
+
 /** Formatea una duración en ms como HH:MM:SS (pensado para un tick de 1 s). */
 export function formatHMS(ms) {
   const totalSec = Math.max(0, Math.floor(ms / 1000));

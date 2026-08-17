@@ -5,6 +5,14 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+// Se reutiliza la implementación real para generar identificadores válidos: si el
+// cálculo del dígito de control cambiara, estas pruebas lo notarían.
+import { cifControlFor, nifLetterFor } from '../src/services/spanishId.js';
+
+/** NIF válido a partir de 8 dígitos. */
+const nif = (digits) => `${digits}${nifLetterFor(digits)}`;
+/** CIF válido a partir de la letra y 7 dígitos. */
+const cifOf = (body) => `${body}${cifControlFor(body)}`;
 
 // Configurables para poder pasar el smoke contra una instancia desechable (otro
 // puerto y otra base de datos) sin tocar el servidor de desarrollo en marcha.
@@ -104,12 +112,12 @@ async function main() {
   check('mutación sin CSRF rechazada (403)', rNoCsrf.status === 403);
 
   console.log('== 2. Alta de organización + admin invitado ==');
-  const cif = `B${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`;
+  const cif = cifOf(`B${String(Math.floor(Math.random() * 1e7)).padStart(7, '0')}`);
   const adminEmail = `admin${Date.now()}@clinica-test.local`;
   let tokensBefore = extractTokens().length;
   r = await superadmin.req('POST', '/api/orgs', {
     name: 'Clínica Test', legalName: 'Clínica Test S.L.', cif, ccc: '280123456789',
-    adminEmail, adminName: 'Admin Clínica', adminNif: '12345678Z',
+    adminEmail, adminName: 'Admin Clínica', adminNif: nif('12345678'),
   });
   check('crear organización', r.status === 201, JSON.stringify(r.data));
 
@@ -134,7 +142,7 @@ async function main() {
   const empEmail = `emp${Date.now()}@clinica-test.local`;
   tokensBefore = extractTokens().length;
   r = await admin.req('POST', '/api/users', {
-    email: empEmail, fullName: 'Empleado Uno', nifNie: '23456789A',
+    email: empEmail, fullName: 'Empleado Uno', nifNie: nif('23456789'),
     contractType: 'Tiempo completo', weeklyHours: 40,
   });
   check('crear empleado 1', r.status === 201, JSON.stringify(r.data));
@@ -142,13 +150,25 @@ async function main() {
 
   const emp2Email = `emp2${Date.now()}@clinica-test.local`;
   r = await admin.req('POST', '/api/users', {
-    email: emp2Email, fullName: 'Empleado Dos', nifNie: '34567890B',
+    email: emp2Email, fullName: 'Empleado Dos', nifNie: nif('34567890'),
   });
   check('crear empleado 2', r.status === 201, JSON.stringify(r.data));
   const emp2Id = r.data?.userId;
 
   r = await admin.req('POST', '/api/users', { email: `bad${Date.now()}@x.local`, fullName: 'Malo', nifNie: 'XYZ' });
-  check('NIF inválido rechazado (400)', r.status === 400);
+  check('NIF con formato imposible rechazado (400)', r.status === 400);
+
+  // Lo que la validación por formato NO detectaba: dígitos correctos, letra mal.
+  r = await admin.req('POST', '/api/users', {
+    email: `dc${Date.now()}@x.local`, fullName: 'Letra Mal', nifNie: '23456789A',
+  });
+  check('NIF con la letra de control equivocada rechazado (400)', r.status === 400, JSON.stringify(r.data));
+
+  r = await superadmin.req('POST', '/api/orgs', {
+    name: 'CIF Malo', legalName: 'CIF Malo S.L.', cif: 'B12345678',
+    adminEmail: `cif${Date.now()}@x.local`, adminName: 'Quien Sea',
+  });
+  check('CIF con dígito de control equivocado rechazado (400)', r.status === 400, JSON.stringify(r.data));
 
   tokens = await waitForNewToken(tokensBefore + 1);
   const emp1Token = tokens[tokens.length - 2];
@@ -164,6 +184,23 @@ async function main() {
   await employee2.req('POST', '/api/auth/set-password', { token: emp2Token, password: 'Empleado2026!' });
   r = await employee2.req('POST', '/api/auth/login', { email: emp2Email, password: 'Empleado2026!' });
   check('login empleado 2', r.status === 200);
+
+  // Estas altas van DESPUÉS de capturar los tokens de emp1 y emp2: si se crearan
+  // antes, sus invitaciones se colarían en el log y desplazarían los tokens.
+  r = await admin.req('POST', '/api/users', {
+    email: `nie${Date.now()}@clinica-test.local`, fullName: 'Con NIE', nifNie: 'X1234567L',
+  });
+  check('NIE válido aceptado', r.status === 201, JSON.stringify(r.data));
+
+  r = await admin.req('POST', '/api/users', {
+    email: `fmt${Date.now()}@clinica-test.local`, fullName: 'Con Puntos', nifNie: '12.345.678-z',
+  });
+  check('NIF con puntos, guiones y minúsculas se normaliza y acepta', r.status === 201, JSON.stringify(r.data));
+
+  r = await admin.req('GET', '/api/users');
+  const normalised = r.data.users.find((u) => u.fullName === 'Con Puntos');
+  check('el NIF se guarda normalizado', normalised?.nifNie === '12345678Z', normalised?.nifNie);
+  check('la lista indica qué NIF son válidos', normalised?.nifValid === true);
 
   console.log('== 4. Máquina de estados de fichaje ==');
   r = await employee.req('GET', '/api/clock/status');
@@ -268,6 +305,59 @@ async function main() {
   try { await pg.query('DELETE FROM audit_logs WHERE id = (SELECT id FROM audit_logs LIMIT 1)'); }
   catch (e) { auditBlocked = /append-only/.test(e.message); }
   check('DELETE en audit_logs bloqueado por trigger', auditBlocked);
+
+  // La purga de retención abre una rendija para borrar lo que ya pasó de 4 años.
+  // Lo importante es que esa rendija no sirva para nada más: se comprueba pidiendo
+  // los borrados prohibidos CON el permiso de purga puesto a mano.
+  const guarded = async (sql) => {
+    try {
+      await pg.query('BEGIN');
+      await pg.query(sql);
+      await pg.query('ROLLBACK');
+      return null;
+    } catch (e) {
+      await pg.query('ROLLBACK').catch(() => {});
+      return e.message;
+    }
+  };
+
+  let msg = await guarded(
+    "SET LOCAL fichaje.purge = 'on'; UPDATE clock_events SET type = 'out' WHERE id = (SELECT MAX(id) FROM clock_events)"
+  );
+  check('ni con el permiso de purga se puede hacer UPDATE', /append-only/.test(msg || ''), msg ?? '(permitido!)');
+
+  msg = await guarded(
+    "SET LOCAL fichaje.purge = 'on'; DELETE FROM clock_events WHERE id = (SELECT MAX(id) FROM clock_events)"
+  );
+  check(
+    'ni con el permiso de purga se borra un marcaje de menos de 4 años',
+    /menos de 4 años/.test(msg || ''),
+    msg ?? '(permitido!)'
+  );
+
+  msg = await guarded(
+    "SET LOCAL fichaje.purge = 'on'; DELETE FROM audit_logs WHERE id = (SELECT MAX(id) FROM audit_logs)"
+  );
+  check(
+    'tampoco una entrada de auditoría reciente',
+    /menos de 4 años/.test(msg || ''),
+    msg ?? '(permitido!)'
+  );
+
+  // Y la purga en simulación no debe tocar nada aunque se ejecute.
+  const beforeRows = Number((await pg.query('SELECT COUNT(*)::int AS n FROM clock_events')).rows[0].n);
+  const { purge } = await import('../src/db/purge.js');
+  const dry = await purge({ apply: false });
+  const afterRows = Number((await pg.query('SELECT COUNT(*)::int AS n FROM clock_events')).rows[0].n);
+  check('la purga en simulación no borra nada', beforeRows === afterRows && dry.applied === false);
+  check('la purga deja constancia en retention_purges',
+    Number((await pg.query('SELECT COUNT(*)::int AS n FROM retention_purges')).rows[0].n) >= 1);
+
+  let purgeTooShort = null;
+  try { await purge({ apply: true, months: 12 }); }
+  catch (e) { purgeTooShort = e.message; }
+  check('rechaza un plazo de retención inferior al mínimo legal', /mínimo legal/.test(purgeTooShort || ''), purgeTooShort ?? '(aceptado!)');
+
   await pg.end();
 
   console.log('== 9. Recuperación de contraseña ==');
@@ -361,7 +451,7 @@ async function main() {
   const emp3Email = `noche${Date.now()}@clinica-test.local`;
   tokensBefore = extractTokens().length;
   r = await admin.req('POST', '/api/users', {
-    email: emp3Email, fullName: 'Empleado Noche', nifNie: '45678901C',
+    email: emp3Email, fullName: 'Empleado Noche', nifNie: nif('45678901'),
   });
   const emp3Id = r.data?.userId;
   check('crear empleado de turno de noche', r.status === 201);
@@ -400,6 +490,126 @@ async function main() {
 
   r = await admin.req('GET', `/api/reports/employee?userId=${emp3Id}&month=${nightDayKey.slice(0, 7)}&format=csv`);
   check('el informe marca la salida del turno nocturno con (+1)', String(r.data).includes('(+1)'), String(r.data).slice(0, 400));
+
+  console.log('== 14. Registro manual de jornada ==');
+  // Alta por parte de la administración, con pausa de comida.
+  const manualDay = new Date(Date.now() - 3 * 24 * 3600 * 1000).toLocaleDateString('en-CA');
+  r = await admin.req('POST', '/api/corrections/journey', {
+    userId: emp1Id, date: manualDay, start: '08:00', end: '17:00',
+    breakStart: '14:00', breakEnd: '15:00',
+    reason: 'El trabajador olvidó fichar toda la jornada',
+  });
+  check('registrar jornada con pausa de comida', r.status === 201, JSON.stringify(r.data));
+  check('descuenta la pausa del tiempo efectivo (8 h de 9)', r.data?.workedMs === 8 * 3600 * 1000, JSON.stringify(r.data));
+  check('la pausa se contabiliza aparte (1 h)', r.data?.breakMs === 3600 * 1000);
+
+  // No se permite pisar marcajes ya existentes.
+  r = await admin.req('POST', '/api/corrections/journey', {
+    userId: emp1Id, date: manualDay, start: '09:00', end: '13:00',
+    reason: 'Intento de solapar una jornada ya registrada',
+  });
+  check('rechaza solapar una jornada existente (400)', r.status === 400, JSON.stringify(r.data));
+
+  // Validaciones del formulario.
+  r = await admin.req('POST', '/api/corrections/journey', {
+    userId: emp2Id, date: manualDay, start: '08:00', end: '17:00',
+    breakStart: '18:00', breakEnd: '19:00',
+    reason: 'Pausa fuera de la jornada, debe fallar',
+  });
+  check('rechaza una pausa fuera de la jornada (400)', r.status === 400);
+
+  r = await admin.req('POST', '/api/corrections/journey', {
+    userId: emp2Id, date: manualDay, start: '08:00', end: '17:00', reason: 'corto',
+  });
+  check('exige un motivo de al menos 10 caracteres (400)', r.status === 400);
+
+  const future = new Date(Date.now() + 3 * 24 * 3600 * 1000).toLocaleDateString('en-CA');
+  r = await admin.req('POST', '/api/corrections/journey', {
+    userId: emp2Id, date: future, start: '08:00', end: '17:00',
+    reason: 'Jornada en el futuro, debe fallar',
+  });
+  check('rechaza una jornada en el futuro (400)', r.status === 400);
+
+  // Turno de noche detectado solo: la salida es del día siguiente.
+  const nightDay = new Date(Date.now() - 4 * 24 * 3600 * 1000).toLocaleDateString('en-CA');
+  r = await admin.req('POST', '/api/corrections/journey', {
+    userId: emp2Id, date: nightDay, start: '22:00', end: '06:00',
+    reason: 'Turno de noche registrado a mano',
+  });
+  check('detecta el turno de noche y suma 8 h', r.status === 201 && r.data.workedMs === 8 * 3600 * 1000, JSON.stringify(r.data));
+  check('marca que la salida es del día siguiente', r.data?.endsNextDay === true);
+
+  // Autoservicio del empleado.
+  const selfDay = new Date(Date.now() - 5 * 24 * 3600 * 1000).toLocaleDateString('en-CA');
+  r = await recovered.req('POST', '/api/clock/journey', {
+    date: selfDay, start: '09:00', end: '14:00',
+    reason: 'Olvidé fichar la entrada y la salida de ese día',
+  });
+  check('el empleado registra su propia jornada', r.status === 201 && r.data.workedMs === 5 * 3600 * 1000, JSON.stringify(r.data));
+
+  r = await recovered.req('GET', '/api/clock/history');
+  const selfEvents = r.data.events.filter((e) => e.source === 'correction');
+  check('los marcajes manuales quedan como declarados, no como fichados', selfEvents.length >= 2);
+
+  r = await admin.req('GET', '/api/corrections/audit');
+  const byAdmin = r.data.logs.filter((l) => l.action === 'journey_add');
+  const bySelf = r.data.logs.filter((l) => l.action === 'journey_self_add');
+  const journeyLogs = [...byAdmin, ...bySelf];
+  // Se han dado de alta 3 jornadas correctas: 2 por la administración (la de la
+  // pausa de comida y la nocturna) y 1 por el propio empleado. Las rechazadas no
+  // dejan rastro porque la transacción no llega a confirmarse.
+  check('una entrada de auditoría por alta manual, y solo por las válidas',
+    byAdmin.length === 2 && bySelf.length === 1, `(admin ${byAdmin.length}, propio ${bySelf.length})`);
+  check('la auditoría distingue el autoservicio', bySelf.length === 1);
+  check('la auditoría guarda el tramo declarado', journeyLogs.every((l) => l.newValue?.start && l.newValue?.end));
+
+  console.log('== 15. Ajustes de la organización y rol de administrador ==');
+  r = await admin.req('GET', '/api/orgs/mine');
+  check('el admin ve los datos de SU organización', r.status === 200 && r.data.organization?.cif === cif, JSON.stringify(r.data));
+  check('incluye los ajustes de control horario', r.data.organization?.selfEntryEnabled === true && r.data.organization?.lunchStart === '14:00');
+
+  // Se usa `recovered`: la sesión de `employee` quedó invalidada al restablecer
+  // su contraseña en la sección 9, y entonces el servidor responde 401, no 403.
+  r = await recovered.req('GET', '/api/orgs/mine');
+  check('un empleado no accede a los datos de la organización (403)', r.status === 403, `(${r.status})`);
+
+  r = await admin.req('PUT', '/api/orgs/mine', {
+    name: 'Clínica Test', legalName: 'Clínica Test S.L.U.', cif, ccc: '280999888777',
+    selfEntryEnabled: false, lunchStart: '13:30', lunchEnd: '14:30',
+  });
+  check('el admin edita los ajustes de su organización', r.status === 200, JSON.stringify(r.data));
+
+  r = await recovered.req('POST', '/api/clock/journey', {
+    date: new Date(Date.now() - 6 * 24 * 3600 * 1000).toLocaleDateString('en-CA'),
+    start: '09:00', end: '14:00', reason: 'Debe rechazarse: autoservicio desactivado',
+  });
+  check('con el autoservicio desactivado el empleado ya no puede (403)', r.status === 403, JSON.stringify(r.data));
+
+  r = await admin.req('GET', '/api/auth/me');
+  check('los ajustes nuevos llegan en /auth/me', r.data?.org?.selfEntryEnabled === false && r.data?.org?.lunchStart === '13:30', JSON.stringify(r.data?.org));
+
+  r = await admin.req('PUT', '/api/orgs/mine', {
+    name: 'Clínica Test', legalName: 'Clínica Test S.L.U.', cif,
+    lunchStart: '15:00', lunchEnd: '14:00',
+  });
+  check('rechaza una pausa de comida que acaba antes de empezar (400)', r.status === 400);
+
+  console.log('== 16. Panel de control e informe de plantilla ==');
+  r = await admin.req('GET', '/api/reports/overview');
+  check('el panel devuelve la plantilla', r.status === 200 && Array.isArray(r.data.staff), JSON.stringify(r.data).slice(0, 200));
+  check('trae los totales de la organización', typeof r.data?.totals?.workingNow === 'number' && typeof r.data?.totals?.workedDecimal === 'number');
+  check('cada persona lleva estado y horas del mes', r.data.staff.every((p) => p.state && typeof p.monthMs === 'number'));
+
+  r = await recovered.req('GET', '/api/reports/overview');
+  check('un empleado no accede al panel de la organización (403)', r.status === 403, `(${r.status})`);
+
+  const thisMonth2 = new Date().toISOString().slice(0, 7);
+  r = await admin.req('GET', `/api/reports/organization?month=${thisMonth2}`);
+  check('informe de toda la plantilla en CSV', r.status === 200 && String(r.data).includes('INFORME DE REGISTRO DE JORNADA'));
+  check('el informe de plantilla incluye a varias personas', (String(r.data).match(/TRABAJADOR\/A/g) || []).length >= 2);
+
+  r = await recovered.req('GET', `/api/reports/organization?month=${thisMonth2}`);
+  check('un empleado no descarga el informe de la plantilla (403)', r.status === 403, `(${r.status})`);
 
   console.log(`\nResultado: ${passed} OK, ${failed} fallos`);
   process.exit(failed ? 1 : 0);

@@ -2,10 +2,11 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { query, withTransaction } from '../db/pool.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
-import { validate, emailSchema, nifRegex } from '../middleware/validate.js';
+import { validate, emailSchema, nifNieSchema } from '../middleware/validate.js';
 import { generateToken, sha256 } from '../utils/crypto.js';
 import { sendInviteEmail, sendPasswordResetEmail, verifySmtp } from '../services/email.js';
 import { issuePasswordReset } from './auth.js';
+import { isValidNifNie } from '../services/spanishId.js';
 import { audit } from '../services/audit.js';
 import { config } from '../config.js';
 
@@ -22,7 +23,7 @@ function resolveOrgId(req, provided) {
 const employeeSchema = z.object({
   email: emailSchema,
   fullName: z.string().trim().min(2).max(150),
-  nifNie: z.string().trim().toUpperCase().regex(nifRegex, 'NIF/NIE no válido'),
+  nifNie: nifNieSchema,
   contractType: z.string().trim().min(2).max(100).default('Tiempo completo'),
   weeklyHours: z.coerce.number().min(1).max(60).default(40),
   orgId: z.coerce.number().int().positive().optional(), // solo superadmin
@@ -55,6 +56,10 @@ usersRouter.get('/', async (req, res, next) => {
         email: r.email,
         fullName: r.full_name,
         nifNie: r.nif_nie,
+        // La validación del dígito de control se añadió después, así que puede
+        // haber NIF antiguos incorrectos ya guardados. Se marcan para que la
+        // administración los corrija antes de generar un informe con ellos.
+        nifValid: r.nif_nie ? isValidNifNie(r.nif_nie) : null,
         contractType: r.contract_type,
         weeklyHours: Number(r.weekly_hours),
         role: r.role,

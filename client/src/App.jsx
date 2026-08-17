@@ -7,8 +7,11 @@ import ForgotPassword from './pages/ForgotPassword.jsx';
 import Privacy from './pages/Privacy.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import AdminLayout from './pages/admin/AdminLayout.jsx';
+import Overview from './pages/admin/Overview.jsx';
 import Organizations from './pages/admin/Organizations.jsx';
+import MyOrganization from './pages/admin/MyOrganization.jsx';
 import Employees from './pages/admin/Employees.jsx';
+import Journeys from './pages/admin/Journeys.jsx';
 import Corrections from './pages/admin/Corrections.jsx';
 import AuditLog from './pages/admin/AuditLog.jsx';
 import Reports from './pages/admin/Reports.jsx';
@@ -83,10 +86,10 @@ export default function App() {
           </Protected>
         }
       >
-        <Route index element={<Navigate to="/admin/employees" replace />} />
-        {/* La gestión de organizaciones es solo del superadmin: la API le devolvería
-            403 a un admin que llegara por una URL guardada, así que se le desvía
-            antes a su propia pantalla en lugar de mostrarle un error. */}
+        <Route index element={<Overview />} />
+        {/* La gestión de organizaciones de la plataforma es solo del superadmin: la
+            API le devolvería 403 a un admin que llegara por una URL guardada, así
+            que se le desvía antes a su propia pantalla en lugar de darle un error. */}
         <Route
           path="orgs"
           element={
@@ -95,7 +98,18 @@ export default function App() {
             </Protected>
           }
         />
+        {/* Y al revés: «mi organización» es del administrador de una organización.
+            El superadmin no tiene una propia, gestiona todas desde /admin/orgs. */}
+        <Route
+          path="organization"
+          element={
+            <Protected roles={['admin']}>
+              <MyOrganization />
+            </Protected>
+          }
+        />
         <Route path="employees" element={<Employees />} />
+        <Route path="journeys" element={<Journeys />} />
         <Route path="corrections" element={<Corrections />} />
         <Route path="audit" element={<AuditLog />} />
         <Route path="reports" element={<Reports />} />

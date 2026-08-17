@@ -27,6 +27,25 @@ Sistema de registro de jornada laboral conforme a la normativa española (Real D
 ├── deploy/    Docker Compose + Caddy (TLS 1.3) para VPS
 ```
 
+## Roles
+
+| Rol | Qué gestiona |
+|---|---|
+| **Superadministrador** | La plataforma: da de alta organizaciones e invita a su administrador. No tiene organización propia, así que no ficha. |
+| **Administrador de organización** | Su empresa entera: panel de control con el estado de la plantilla en vivo, alta y baja de empleados, registro manual de jornadas, subsanaciones, informes, auditoría y los datos y ajustes de la organización. |
+| **Empleado** | Solo lo suyo: fichar, consultar su registro y descargar su propio informe. |
+
+## Registro manual de jornada
+
+Además del fichaje en tiempo real hay un alta manual para los olvidos: se indica el
+día, la hora de entrada, la de salida y, opcionalmente, la pausa para comer. La
+aplicación genera los marcajes correspondientes y calcula el tiempo efectivo.
+
+Nunca se hace pasar por un fichaje en tiempo real: los marcajes quedan como
+**declarados**, con motivo obligatorio y con constancia de quién los dio de alta.
+Cada organización decide en sus ajustes si su plantilla puede registrar sus propias
+jornadas o si solo lo hace la administración.
+
 ## Requisitos
 
 - Node.js ≥ 20, PostgreSQL ≥ 15 (o Docker).
@@ -40,9 +59,15 @@ Sistema de registro de jornada laboral conforme a la normativa española (Real D
    cd server
    npm install
    npm run migrate    # crea esquema
-   npm run seed       # crea organización demo + admin
+   npm run seed       # organización demo + las cuentas de las variables DEMO_*
    npm run dev
    ```
+   El seed imprime las cuentas creadas con su contraseña. Se configuran en `.env`
+   (`SEED_ADMIN_*` para el superadministrador, `DEMO_ADMIN_*` y `DEMO_USER_*` para
+   el administrador y el empleado de la organización demo). Si dejas una contraseña
+   vacía, esa cuenta no se crea: el mismo seed sirve para un despliegue real sin
+   sembrar cuentas de ejemplo. Nunca sobrescribe la contraseña de una cuenta que ya
+   existe.
 4. Frontend:
    ```bash
    cd client

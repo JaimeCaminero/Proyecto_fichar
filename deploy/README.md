@@ -53,14 +53,67 @@ ls -lh backups/                 # los ficheros fichaje_AAAAMMDD_HHMMSS.sql.gz
 docker compose run --rm backup sh /usr/local/bin/backup.sh   # forzar uno ahora
 ```
 
-> **Esto no sustituye a una copia externa.** Los volcados viven en el mismo VPS:
-> protegen de un borrado accidental o de la corrupción de la base, no de perder
-> el servidor. Replica `deploy/backups/` fuera (rsync, S3, Backblaze…) y prueba
-> la restauración al menos una vez:
->
-> ```bash
-> gunzip -c backups/fichaje_XXXX.sql.gz | docker compose exec -T db psql -U fichaje fichaje
-> ```
+### Copia fuera del servidor (imprescindible)
+
+Los volcados locales protegen de un borrado accidental o de la corrupción de una
+tabla, **no de perder la máquina**. Un disco que muere o una cuenta suspendida se
+llevan los 4 años de registro que la ley obliga a poder presentar.
+
+El servicio `backup-offsite` lo resuelve con rclone, que vale igual para S3,
+Backblaze B2, Google Drive o SFTP:
+
+1. En tu equipo, configura el destino y quédate con el `rclone.conf` resultante:
+   ```bash
+   rclone config          # crea un remoto, p. ej. llamado "s3remoto"
+   base64 -w0 ~/.config/rclone/rclone.conf   # en macOS: base64 -i ...
+   ```
+2. Pega el resultado en `deploy/.env`:
+   ```bash
+   OFFSITE_REMOTE=s3remoto:mi-bucket/fichaje
+   RCLONE_CONFIG_BASE64=<la cadena base64>
+   OFFSITE_AT=04:30
+   ```
+3. `docker compose up -d backup-offsite` y comprueba:
+   ```bash
+   docker compose logs backup-offsite
+   docker compose run --rm backup-offsite sh /usr/local/bin/offsite.sh   # forzar ahora
+   ```
+
+Si dejas `OFFSITE_REMOTE` vacío el servicio arranca, avisa en el log de que la
+réplica está desactivada y no hace nada más.
+
+> Se usa `rclone copy`, no `sync`: `sync` borraría en el destino lo que desaparece
+> del origen, así que un borrado local (accidental o malicioso) se propagaría. Con
+> `copy` el destino solo crece; la retención remota se gestiona con el versionado y
+> las reglas de ciclo de vida del bucket.
+
+**Prueba la restauración al menos una vez.** Una copia que nunca se ha restaurado
+no es una copia:
+
+```bash
+gunzip -c backups/fichaje_XXXX.sql.gz | docker compose exec -T db psql -U fichaje fichaje
+```
+
+## Purga tras el plazo de conservación
+
+La normativa laboral obliga a conservar el registro **4 años**; el RGPD pide no
+conservarlo más de lo necesario. `RETENTION_MONTHS` (51 por defecto: 4 años y un
+trimestre de margen) fija el plazo real.
+
+```bash
+docker compose exec app npm run purge          # simulación: dice qué borraría
+docker compose exec app npm run purge:apply    # borra y lo anota
+```
+
+La garantía no está en el código: **la base de datos rechaza cualquier borrado de
+una fila de menos de 4 años**, y los `UPDATE` siguen prohibidos siempre, incluso
+durante una purga. Cada ejecución queda anotada en la tabla `retention_purges` con
+la fecha de corte y el número de filas eliminadas: eso es la prueba de que el
+borrado fue lícito, porque lo borrado ya no se puede mostrar.
+
+Convendría programarla mensualmente (cron en el host o un servicio más en el
+compose); no se ha automatizado a propósito, porque borrar registros de jornada
+es una decisión que merece revisarse antes de dejarla en automático.
 
 ## Antes de abrir al público
 

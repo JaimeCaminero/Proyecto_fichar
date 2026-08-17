@@ -104,6 +104,23 @@ export const IconInbox = (p) => (
 export const IconArrowLeft = (p) => (
   <Icon {...p}><path d="M19 12H5M10.5 6.5 5 12l5.5 5.5" /></Icon>
 );
+export const IconGauge = (p) => (
+  <Icon {...p}>
+    <path d="M4 17a8.5 8.5 0 1 1 16 0" /><path d="M12 17l4-5" /><circle cx="12" cy="17" r="1.4" />
+  </Icon>
+);
+export const IconSettings = (p) => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="2.8" />
+    <path d="M12 3.5v2.2M12 18.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M3.5 12h2.2M18.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" />
+  </Icon>
+);
+export const IconCalendarPlus = (p) => (
+  <Icon {...p}>
+    <rect x="3.5" y="5.5" width="17" height="15" rx="2" />
+    <path d="M3.5 10h17M8 3.5v3.5M16 3.5v3.5M12 13v4.5M9.75 15.25h4.5" />
+  </Icon>
+);
 export const IconHistory = (p) => (
   <Icon {...p}><path d="M3.5 12a8.5 8.5 0 1 0 2.7-6.2M3.5 4.5V10H9" /><path d="M12 8v4.3l3 1.8" /></Icon>
 );
