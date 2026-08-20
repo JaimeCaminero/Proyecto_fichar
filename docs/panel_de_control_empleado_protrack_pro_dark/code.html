@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>ProTrack Dashboard</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+  tailwind.config = {
+    darkMode: "class",
+    theme: {
+      extend: {
+        "colors": {
+                "error": "#ffb4ab",
+                "surface": "#12131c",
+                "surface-bright": "#383843",
+                "on-tertiary": "#591d00",
+                "primary-fixed-dim": "#bbc3ff",
+                "primary-fixed": "#dee0ff",
+                "inverse-on-surface": "#2f303a",
+                "secondary-container": "#3f465c",
+                "charcoal-gray": "#121212",
+                "surface-dim": "#12131c",
+                "on-tertiary-container": "#fff1ed",
+                "secondary-fixed": "#dae2fd",
+                "on-background": "#e2e1ee",
+                "surface-variant": "#33343e",
+                "on-error": "#690005",
+                "status-warning": "#F59E0B",
+                "outline": "#8e8fa2",
+                "error-container": "#93000a",
+                "surface-container-high": "#282933",
+                "inverse-primary": "#2748ee",
+                "on-tertiary-fixed-variant": "#7e2c00",
+                "on-secondary": "#283044",
+                "on-secondary-container": "#adb4ce",
+                "status-error": "#EF4444",
+                "surface-container-low": "#1a1b24",
+                "tertiary-fixed": "#ffdbcd",
+                "primary-container": "#3e5cff",
+                "on-primary-container": "#f4f2ff",
+                "surface-container-highest": "#33343e",
+                "secondary-fixed-dim": "#bec6e0",
+                "status-active": "#10B981",
+                "background": "#12131c",
+                "tertiary-fixed-dim": "#ffb598",
+                "primary": "#bbc3ff",
+                "on-tertiary-fixed": "#360f00",
+                "tertiary-container": "#c14800",
+                "tertiary": "#ffb598",
+                "on-primary-fixed": "#000f5c",
+                "on-surface": "#e2e1ee",
+                "inverse-surface": "#e2e1ee",
+                "outline-variant": "#444656",
+                "on-secondary-fixed-variant": "#3f465c",
+                "on-primary": "#001e92",
+                "surface-container": "#1e1f28",
+                "surface-container-lowest": "#0c0e16",
+                "surface-tint": "#bbc3ff",
+                "deep-navy": "#0B0F1A",
+                "on-error-container": "#ffdad6",
+                "on-surface-variant": "#c4c5d9",
+                "on-secondary-fixed": "#131b2e",
+                "on-primary-fixed-variant": "#002dcc",
+                "secondary": "#bec6e0"
+        },
+        "borderRadius": {
+                "DEFAULT": "0.25rem",
+                "lg": "0.5rem",
+                "xl": "0.75rem",
+                "full": "9999px"
+        },
+        "spacing": {
+                "gutter": "24px",
+                "base": "8px",
+                "margin-desktop": "40px",
+                "container-max": "1280px",
+                "margin-mobile": "16px"
+        },
+        "fontFamily": {
+                "headline-lg-mobile": [
+                        "Inter"
+                ],
+                "headline-md": [
+                        "Inter"
+                ],
+                "body-lg": [
+                        "Inter"
+                ],
+                "label-sm": [
+                        "Inter"
+                ],
+                "body-md": [
+                        "Inter"
+                ],
+                "display-lg": [
+                        "Inter"
+                ],
+                "label-md": [
+                        "Inter"
+                ],
+                "headline-lg": [
+                        "Inter"
+                ]
+        },
+        "fontSize": {
+                "headline-lg-mobile": [
+                        "24px",
+                        {
+                                "lineHeight": "32px",
+                                "fontWeight": "600"
+                        }
+                ],
+                "headline-md": [
+                        "24px",
+                        {
+                                "lineHeight": "32px",
+                                "fontWeight": "600"
+                        }
+                ],
+                "body-lg": [
+                        "18px",
+                        {
+                                "lineHeight": "28px",
+                                "fontWeight": "400"
+                        }
+                ],
+                "label-sm": [
+                        "12px",
+                        {
+                                "lineHeight": "16px",
+                                "letterSpacing": "0.05em",
+                                "fontWeight": "600"
+                        }
+                ],
+                "body-md": [
+                        "16px",
+                        {
+                                "lineHeight": "24px",
+                                "fontWeight": "400"
+                        }
+                ],
+                "display-lg": [
+                        "48px",
+                        {
+                                "lineHeight": "56px",
+                                "letterSpacing": "-0.02em",
+                                "fontWeight": "700"
+                        }
+                ],
+                "label-md": [
+                        "14px",
+                        {
+                                "lineHeight": "20px",
+                                "fontWeight": "500"
+                        }
+                ],
+                "headline-lg": [
+                        "32px",
+                        {
+                                "lineHeight": "40px",
+                                "letterSpacing": "-0.01em",
+                                "fontWeight": "600"
+                        }
+                ]
+        }
+},
+    },
+  }
+</script>
+</head>
+<body class="bg-surface text-on-surface font-body-md min-h-screen flex antialiased dark:bg-surface dark:text-on-surface">
+<!-- SideNavBar (Hidden on Mobile) -->
+<nav class="hidden md:flex flex-col h-screen w-64 fixed left-0 top-0 backdrop-blur-xl bg-surface/80 dark:bg-surface/80 shadow-[0px_4px_20px_rgba(0,0,0,0.5)] py-base z-50 border-r border-outline/20">
+<div class="px-6 py-4 mb-8">
+<h1 class="font-headline-md text-headline-md font-bold text-primary dark:text-primary">ProTrack</h1>
+<p class="font-label-sm text-label-sm text-outline">Enterprise Edition</p>
+</div>
+<ul class="flex flex-col flex-grow gap-2 px-4">
+<!-- Active: Dashboard -->
+<li>
+<a class="flex items-center gap-3 px-4 py-3 rounded-lg bg-surface-variant dark:bg-surface-variant text-primary dark:text-primary font-bold border-r-4 border-primary scale-[0.98] transition-transform" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">dashboard</span>
+<span class="font-label-md text-label-md">Dashboard</span>
+</a>
+</li>
+<li>
+<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-outline dark:text-outline hover:text-primary hover:bg-surface-variant dark:hover:bg-surface-variant transition-colors duration-200" href="#">
+<span class="material-symbols-outlined">calendar_month</span>
+<span class="font-label-md text-label-md">Timesheet</span>
+</a>
+</li>
+<li>
+<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-outline dark:text-outline hover:text-primary hover:bg-surface-variant dark:hover:bg-surface-variant transition-colors duration-200" href="#">
+<span class="material-symbols-outlined">group</span>
+<span class="font-label-md text-label-md">Team</span>
+</a>
+</li>
+<li>
+<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-outline dark:text-outline hover:text-primary hover:bg-surface-variant dark:hover:bg-surface-variant transition-colors duration-200" href="#">
+<span class="material-symbols-outlined">person</span>
+<span class="font-label-md text-label-md">Profile</span>
+</a>
+</li>
+</ul>
+<div class="px-6 mt-auto">
+<button class="w-full h-11 bg-transparent text-primary font-label-md text-label-md border border-outline rounded-lg hover:bg-surface-variant transition-colors duration-200">
+                View Reports
+            </button>
+</div>
+</nav>
+<!-- Main Content Area -->
+<main class="flex-1 md:ml-64 flex flex-col min-h-screen">
+<!-- TopNavBar (Web) -->
+<header class="hidden md:flex justify-between items-center h-16 px-margin-desktop docked full-width top-0 sticky z-40 backdrop-blur-xl bg-surface/80 dark:bg-surface/80 shadow-[0px_4px_20px_rgba(0,0,0,0.5)] border-b border-outline/20">
+<div class="flex items-center gap-4">
+<!-- Left side empty or breadcrumbs if needed -->
+</div>
+<div class="flex items-center gap-6">
+<button class="h-11 px-6 bg-primary-container text-on-primary-container font-label-md text-label-md rounded-lg shadow-sm hover:shadow-md transition-shadow">Clock In</button>
+<button class="h-11 px-6 bg-transparent text-on-surface border border-outline font-label-md text-label-md rounded-lg shadow-sm hover:bg-surface-variant transition-colors">Clock Out</button>
+<button class="text-outline hover:text-primary transition-colors relative">
+<span class="material-symbols-outlined">notifications</span>
+<span class="absolute top-0 right-0 w-2 h-2 bg-status-error rounded-full"></span>
+</button>
+<img alt="User Profile" class="w-10 h-10 rounded-full object-cover border-2 border-outline shadow-sm" data-alt="A professional headshot of a corporate employee in a brightly lit modern office environment. The person is smiling gently, wearing business casual attire. The lighting is soft and flattering, creating a high-key, modern aesthetic consistent with a premium SaaS application profile picture." src="https://lh3.googleusercontent.com/aida-public/AB6AXuALw3EGckAFdLmlXYEuaP8vtNDAZEeV8F8Sn4ScGZ9vc_c4jGDLzzjDfcjDxjAJ4VZPwlwTc6fnhDOamCwwN7wC8gs4fbQuh8y3W7mAgfSWjXpIZKRD_bbkElGVhQ8HrhmsbHWRPv7O18HsfqQUqAszRzx4g0aJgvVk7W9O95qQDEOXWit4mn3NTNkQeEk6SkWUZImV1M4K3Tm7jPxVcPrDx71LhOih9pB3fnj789iSn-A2GegLMpVE"/>
+</div>
+</header>
+<!-- Content Canvas -->
+<div class="p-margin-mobile md:p-margin-desktop max-w-container-max mx-auto w-full flex-grow space-y-8">
+<!-- Page Header -->
+<div class="flex flex-col md:flex-row md:justify-between md:items-end gap-4">
+<div>
+<h2 class="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg text-on-surface">Good Morning, Alex</h2>
+<p class="font-body-md text-body-md text-outline mt-1">Here's your tracking overview for today.</p>
+</div>
+<button class="text-primary font-label-sm text-label-sm hover:underline flex items-center gap-1">
+<span class="material-symbols-outlined !text-[16px]">edit_note</span>
+                    Request Log Correction
+                </button>
+</div>
+<!-- Bento Grid Layout -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter">
+<!-- Main Clock Widget (Col 1-8) -->
+<div class="lg:col-span-8 bg-surface-variant rounded-xl p-8 shadow-[0px_4px_20px_rgba(0,0,0,0.2)] flex flex-col items-center justify-center min-h-[320px] relative overflow-hidden group hover:shadow-[0px_10px_30px_rgba(0,0,0,0.3)] transition-shadow duration-300 border border-outline/10">
+<!-- Decorative subtle background element -->
+<div class="absolute top-0 right-0 -mr-20 -mt-20 w-64 h-64 bg-primary/10 rounded-full blur-3xl pointer-events-none"></div>
+<div class="text-center z-10 w-full max-w-md">
+<p class="font-label-md text-label-md text-outline uppercase tracking-wider mb-2">Current Session</p>
+<h3 class="font-display-lg text-display-lg text-on-surface font-bold tracking-tight mb-2">03:45:22</h3>
+<p class="font-body-md text-body-md text-status-active mb-8">Active recording in progress</p>
+<div class="flex flex-col sm:flex-row gap-4 justify-center">
+<!-- Clock Actions separated for Spanish Compliance -->
+<button class="h-12 px-6 bg-status-active text-on-primary font-label-md text-label-md rounded-lg flex items-center gap-2 hover:bg-tertiary-container transition-colors relative overflow-hidden group w-full sm:w-auto justify-center">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
+                                Clock In
+                            </button>
+<button class="h-12 px-6 bg-surface-container-lowest text-on-surface font-label-md text-label-md rounded-lg flex items-center gap-2 hover:bg-surface-container-low transition-colors w-full sm:w-auto justify-center border border-outline-variant">
+<span class="material-symbols-outlined">pause</span>
+                                Start Break
+                            </button>
+<button class="h-12 px-6 bg-surface-container-lowest text-on-surface font-label-md text-label-md rounded-lg flex items-center gap-2 hover:bg-surface-container-low transition-colors w-full sm:w-auto justify-center border border-outline-variant">
+<span class="material-symbols-outlined">stop</span>
+                                Clock Out
+                            </button>
+</div>
+<p class="text-xs text-outline mt-4 italic">Corrections require supervisor approval</p>
+</div>
+</div>
+<!-- Next Shift / Quick Info (Col 9-12) -->
+<div class="lg:col-span-4 flex flex-col gap-gutter">
+<!-- Today's Summary Card -->
+<div class="bg-surface-variant rounded-xl p-6 shadow-[0px_4px_20px_rgba(0,0,0,0.2)] flex-1 border border-outline/10">
+<div class="flex items-center justify-between mb-4">
+<h4 class="font-headline-md text-headline-md !text-lg text-on-surface">Today's Summary</h4>
+<span class="material-symbols-outlined text-primary">summarize</span>
+</div>
+<div class="space-y-4">
+<div class="flex justify-between items-center border-b border-outline/20 pb-2">
+<p class="font-label-md text-label-md text-outline">Total Time</p>
+<p class="font-body-lg text-body-lg text-on-surface font-medium">03:45</p>
+</div>
+<div class="flex justify-between items-center border-b border-outline/20 pb-2">
+<p class="font-label-md text-label-md text-outline">Total Breaks</p>
+<p class="font-body-lg text-body-lg text-on-surface font-medium">45 min</p>
+</div>
+<div class="flex items-center gap-2 text-outline font-label-sm text-label-sm pt-2">
+<span class="material-symbols-outlined !text-[16px]">verified_user</span>
+                                1 break recorded today
+                            </div>
+</div>
+</div>
+<!-- Audit Trail Indicator (Compliance) -->
+<div class="bg-surface-variant rounded-xl p-6 shadow-[0px_4px_20px_rgba(0,0,0,0.2)] flex items-center gap-4 border-l-4 border-primary border-t border-r border-b border-outline/10">
+<div class="w-12 h-12 rounded-full bg-primary/20 flex items-center justify-center text-primary">
+<span class="material-symbols-outlined">security</span>
+</div>
+<div>
+<p class="font-label-md text-label-md text-outline">Audit Trail</p>
+<p class="font-body-md text-body-md font-medium text-on-surface">Secure &amp; Immutable Log</p>
+</div>
+</div>
+</div>
+</div>
+<!-- Secondary Row -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-gutter mt-8">
+<!-- Weekly Summary -->
+<div class="bg-surface-variant rounded-xl p-6 shadow-[0px_4px_20px_rgba(0,0,0,0.2)] border border-outline/10">
+<div class="flex justify-between items-center mb-6">
+<h4 class="font-headline-md text-headline-md !text-xl text-on-surface">Weekly Summary</h4>
+<button class="text-primary font-label-sm text-label-sm hover:underline">View Details</button>
+</div>
+<div class="flex items-end gap-4 mb-8">
+<div>
+<span class="font-display-lg text-display-lg !text-4xl text-on-surface">32</span>
+<span class="font-body-md text-body-md text-outline">h</span>
+<span class="font-display-lg text-display-lg !text-4xl text-on-surface ml-1">15</span>
+<span class="font-body-md text-body-md text-outline">m</span>
+</div>
+<div class="pb-2">
+<span class="font-label-sm text-label-sm text-outline">of 40h goal</span>
+</div>
+</div>
+<!-- Progress Bar -->
+<div class="w-full h-3 bg-surface-container-high rounded-full overflow-hidden mb-2">
+<div class="h-full bg-primary rounded-full relative" style="width: 80%;">
+<!-- Goal Marker -->
+<div class="absolute right-0 top-0 bottom-0 w-1 bg-status-active rounded-full transform translate-x-1/2 hidden"></div>
+</div>
+</div>
+<div class="flex justify-between font-label-sm text-label-sm text-outline">
+<span>0h</span>
+<span>40h</span>
+</div>
+</div>
+<!-- Recent Activity List -->
+<div class="bg-surface-variant rounded-xl p-6 shadow-[0px_4px_20px_rgba(0,0,0,0.2)] border border-outline/10">
+<h4 class="font-headline-md text-headline-md !text-xl text-on-surface mb-6">Recent Activity</h4>
+<ul class="space-y-4">
+<li class="flex justify-between items-center py-2 border-b border-outline/20 last:border-0">
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center text-primary">
+<span class="material-symbols-outlined !text-[18px]">login</span>
+</div>
+<div>
+<p class="font-label-md text-label-md text-on-surface">Clocked In</p>
+<p class="font-label-sm text-label-sm text-outline">Office WiFi</p>
+</div>
+</div>
+<span class="font-label-md text-label-md text-outline">08:00 AM</span>
+</li>
+<li class="flex justify-between items-center py-2 border-b border-outline/20 last:border-0">
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded-full bg-status-error/20 flex items-center justify-center text-status-error">
+<span class="material-symbols-outlined !text-[18px]">free_breakfast</span>
+</div>
+<div>
+<p class="font-label-md text-label-md text-on-surface">Break (Lunch)</p>
+<p class="font-label-sm text-label-sm text-outline">45 mins</p>
+</div>
+</div>
+<span class="font-label-md text-label-md text-outline">12:15 PM</span>
+</li>
+<li class="flex justify-between items-center py-2 border-b border-outline/20 last:border-0">
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded-full bg-surface-container-high flex items-center justify-center text-outline">
+<span class="material-symbols-outlined !text-[18px]">logout</span>
+</div>
+<div>
+<p class="font-label-md text-label-md text-on-surface">Clocked Out</p>
+<p class="font-label-sm text-label-sm text-outline">Yesterday</p>
+</div>
+</div>
+<span class="font-label-md text-label-md text-outline">05:30 PM</span>
+</li>
+</ul>
+</div>
+</div>
+</div>
+</main>
+</body></html>

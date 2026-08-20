@@ -24,11 +24,15 @@ const orgSchema = z.object({
   selfEntryEnabled: z.coerce.boolean().optional(),
   lunchStart: timeSchema.optional(),
   lunchEnd: timeSchema.optional(),
+  autoCloseEnabled: z.coerce.boolean().optional(),
+  // Tope de seguridad de un tramo abierto, NO la jornada contratada.
+  maxShiftHours: z.coerce.number().min(1).max(24).optional(),
 });
 
 const ORG_SELECT = `id, name, legal_name, cif, ccc, self_entry_enabled,
                     to_char(lunch_start, 'HH24:MI') AS lunch_start,
-                    to_char(lunch_end,   'HH24:MI') AS lunch_end, created_at`;
+                    to_char(lunch_end,   'HH24:MI') AS lunch_end,
+                    auto_close_enabled, max_shift_hours, created_at`;
 
 function toOrgDto(r) {
   return {
@@ -40,6 +44,8 @@ function toOrgDto(r) {
     selfEntryEnabled: r.self_entry_enabled,
     lunchStart: r.lunch_start,
     lunchEnd: r.lunch_end,
+    autoCloseEnabled: r.auto_close_enabled,
+    maxShiftHours: Number(r.max_shift_hours),
     userCount: r.user_count !== undefined ? Number(r.user_count) : undefined,
     createdAt: r.created_at,
   };
@@ -86,6 +92,8 @@ async function updateOrganization(client, { orgId, body, actorUserId, reason }) 
     selfEntryEnabled: body.selfEntryEnabled ?? before.self_entry_enabled,
     lunchStart: body.lunchStart ?? before.lunch_start,
     lunchEnd: body.lunchEnd ?? before.lunch_end,
+    autoCloseEnabled: body.autoCloseEnabled ?? before.auto_close_enabled,
+    maxShiftHours: body.maxShiftHours ?? Number(before.max_shift_hours),
   };
 
   if (next.lunchEnd <= next.lunchStart) {
@@ -97,11 +105,13 @@ async function updateOrganization(client, { orgId, body, actorUserId, reason }) 
   await client.query(
     `UPDATE organizations
         SET name=$1, legal_name=$2, cif=$3, ccc=$4,
-            self_entry_enabled=$5, lunch_start=$6, lunch_end=$7, updated_at=NOW()
-      WHERE id=$8`,
+            self_entry_enabled=$5, lunch_start=$6, lunch_end=$7,
+            auto_close_enabled=$8, max_shift_hours=$9, updated_at=NOW()
+      WHERE id=$10`,
     [
       next.name, next.legalName, next.cif, next.ccc,
-      next.selfEntryEnabled, next.lunchStart, next.lunchEnd, orgId,
+      next.selfEntryEnabled, next.lunchStart, next.lunchEnd,
+      next.autoCloseEnabled, next.maxShiftHours, orgId,
     ]
   );
 
@@ -119,6 +129,8 @@ async function updateOrganization(client, { orgId, body, actorUserId, reason }) 
       selfEntryEnabled: before.self_entry_enabled,
       lunchStart: before.lunch_start,
       lunchEnd: before.lunch_end,
+      autoCloseEnabled: before.auto_close_enabled,
+      maxShiftHours: Number(before.max_shift_hours),
     },
     newValue: next,
     reason,

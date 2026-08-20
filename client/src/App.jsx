@@ -1,11 +1,14 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from './context/AuthContext.jsx';
+import { ClockProvider } from './context/ClockContext.jsx';
 import { useIdleLogout } from './hooks/useIdleLogout.js';
 import Login from './pages/Login.jsx';
 import SetPassword from './pages/SetPassword.jsx';
 import ForgotPassword from './pages/ForgotPassword.jsx';
 import Privacy from './pages/Privacy.jsx';
 import Dashboard from './pages/Dashboard.jsx';
+import Timesheet from './pages/Timesheet.jsx';
+import Profile from './pages/Profile.jsx';
 import AdminLayout from './pages/admin/AdminLayout.jsx';
 import Overview from './pages/admin/Overview.jsx';
 import Organizations from './pages/admin/Organizations.jsx';
@@ -18,7 +21,7 @@ import Reports from './pages/admin/Reports.jsx';
 
 /** Destino natural de cada rol al entrar o al pedir una ruta que no le toca. */
 function homeFor(role) {
-  return role === 'superadmin' ? '/admin/orgs' : '/';
+  return role === 'superadmin' ? '/admin' : '/';
 }
 
 function Protected({ children, roles }) {
@@ -27,20 +30,17 @@ function Protected({ children, roles }) {
   if (loading) {
     return (
       <div className="shell__content" style={{ paddingTop: '3rem' }}>
-        <div className="skeleton" style={{ maxWidth: 260, height: 16 }} />
+        <div className="skeleton" style={{ maxWidth: 260 }} />
       </div>
     );
   }
   if (!user) return <Navigate to="/login" replace />;
 
-  // Si el rol no da acceso, se redirige a SU inicio. Antes se redirigía siempre a
-  // "/", que para un superadmin es una ruta que tampoco le corresponde: React
-  // Router volvía a evaluarla, se redirigía otra vez y la aplicación entraba en
-  // un bucle infinito de renders. Se llegaba desde el enlace «Mi jornada» del
-  // panel y desde cualquier URL desconocida.
+  // Si el rol no da acceso se redirige a SU inicio. Redirigir siempre a "/" metía
+  // al superadministrador en un bucle infinito de renders, porque "/" tampoco le
+  // corresponde y volvía a evaluarse.
   if (roles && !roles.includes(user.role)) {
-    const home = homeFor(user.role);
-    return <Navigate to={home} replace />;
+    return <Navigate to={homeFor(user.role)} replace />;
   }
   return children;
 }
@@ -55,67 +55,90 @@ function CatchAll() {
 export default function App() {
   const { user, logout } = useAuth();
 
-  // Cierre de sesión automático a los 2 minutos de inactividad (equipo compartido).
+  // Cierre de sesión automático por inactividad (equipo compartido). El plazo
+  // vive en el propio hook, para que los textos de la interfaz lo lean de ahí.
   useIdleLogout(() => {
     logout();
     window.location.href = '/login?motivo=inactividad';
   }, !!user);
 
   return (
-    <Routes>
-      <Route path="/login" element={<Login />} />
-      <Route path="/set-password" element={<SetPassword mode="invite" />} />
-      <Route path="/restablecer" element={<SetPassword mode="reset" />} />
-      <Route path="/recuperar" element={<ForgotPassword />} />
-      <Route path="/privacidad" element={<Privacy />} />
+    // El estado de fichaje se comparte con la barra superior, así que el proveedor
+    // envuelve todas las rutas con sesión.
+    <ClockProvider>
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route path="/set-password" element={<SetPassword mode="invite" />} />
+        <Route path="/restablecer" element={<SetPassword mode="reset" />} />
+        <Route path="/recuperar" element={<ForgotPassword />} />
+        <Route path="/privacidad" element={<Privacy />} />
 
-      <Route
-        path="/"
-        element={
-          <Protected roles={['employee', 'admin']}>
-            <Dashboard />
-          </Protected>
-        }
-      />
-
-      <Route
-        path="/admin"
-        element={
-          <Protected roles={['admin', 'superadmin']}>
-            <AdminLayout />
-          </Protected>
-        }
-      >
-        <Route index element={<Overview />} />
-        {/* La gestión de organizaciones de la plataforma es solo del superadmin: la
-            API le devolvería 403 a un admin que llegara por una URL guardada, así
-            que se le desvía antes a su propia pantalla en lugar de darle un error. */}
+        {/* ---- Persona trabajadora (y administrador, que también ficha) ---- */}
         <Route
-          path="orgs"
+          path="/"
           element={
-            <Protected roles={['superadmin']}>
-              <Organizations />
+            <Protected roles={['employee', 'admin']}>
+              <Dashboard />
             </Protected>
           }
         />
-        {/* Y al revés: «mi organización» es del administrador de una organización.
-            El superadmin no tiene una propia, gestiona todas desde /admin/orgs. */}
         <Route
-          path="organization"
+          path="/registro"
           element={
-            <Protected roles={['admin']}>
-              <MyOrganization />
+            <Protected roles={['employee', 'admin']}>
+              <Timesheet />
             </Protected>
           }
         />
-        <Route path="employees" element={<Employees />} />
-        <Route path="journeys" element={<Journeys />} />
-        <Route path="corrections" element={<Corrections />} />
-        <Route path="audit" element={<AuditLog />} />
-        <Route path="reports" element={<Reports />} />
-      </Route>
+        <Route
+          path="/perfil"
+          element={
+            <Protected>
+              <Profile />
+            </Protected>
+          }
+        />
 
-      <Route path="*" element={<CatchAll />} />
-    </Routes>
+        {/* ---- Administración ---- */}
+        <Route
+          path="/admin"
+          element={
+            <Protected roles={['admin', 'superadmin']}>
+              <AdminLayout />
+            </Protected>
+          }
+        >
+          <Route index element={<Overview />} />
+          {/* La gestión de organizaciones de la plataforma es solo del superadmin:
+              la API le devolvería 403 a un admin que llegara por una URL guardada,
+              así que se le desvía antes en lugar de darle un error. */}
+          <Route
+            path="orgs"
+            element={
+              <Protected roles={['superadmin']}>
+                <Organizations />
+              </Protected>
+            }
+          />
+          {/* Y al revés: «mi organización» es del administrador de una. El
+              superadministrador no tiene una propia, gestiona todas. */}
+          <Route
+            path="organization"
+            element={
+              <Protected roles={['admin']}>
+                <MyOrganization />
+              </Protected>
+            }
+          />
+          <Route path="employees" element={<Employees />} />
+          <Route path="journeys" element={<Journeys />} />
+          <Route path="corrections" element={<Corrections />} />
+          <Route path="audit" element={<AuditLog />} />
+          <Route path="reports" element={<Reports />} />
+        </Route>
+
+        <Route path="*" element={<CatchAll />} />
+      </Routes>
+    </ClockProvider>
   );
 }

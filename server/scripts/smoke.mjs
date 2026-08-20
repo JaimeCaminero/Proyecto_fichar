@@ -611,6 +611,107 @@ async function main() {
   r = await recovered.req('GET', `/api/reports/organization?month=${thisMonth2}`);
   check('un empleado no descarga el informe de la plantilla (403)', r.status === 403, `(${r.status})`);
 
+  console.log('== 17. Límite de jornada y cierre automático ==');
+  const { Client: PgC } = await import('pg');
+  const db = new PgC({ connectionString: process.env.SMOKE_DATABASE_URL });
+  await db.connect();
+
+  // Se crea una persona nueva para no interferir con lo anterior.
+  const abandEmail = `abandonada${Date.now()}@clinica-test.local`;
+  tokensBefore = extractTokens().length;
+  r = await admin.req('POST', '/api/users', {
+    email: abandEmail, fullName: 'Jornada Abandonada', nifNie: nif('56789012'),
+  });
+  const abandId = r.data?.userId;
+  check('crear empleado para la prueba de cierre', r.status === 201, JSON.stringify(r.data));
+  await waitForNewToken(tokensBefore);
+
+  // Se simula el caso real: una entrada de hace 52 horas que nadie cerró.
+  const hace52h = new Date(Date.now() - 52 * 3600 * 1000);
+  await db.query(
+    `INSERT INTO clock_events (org_id, user_id, type, event_time, recorded_at, source)
+     VALUES ((SELECT org_id FROM users WHERE id = $1), $1, 'in', $2, $2, 'web')`,
+    [abandId, hace52h.toISOString()]
+  );
+
+  const { runAutoClose } = await import('../src/services/autoClose.js');
+  let cerradas = await runAutoClose();
+  const suya = cerradas.find((c) => c.userId === abandId);
+  check('el barrido cierra la jornada abandonada', Boolean(suya), JSON.stringify(cerradas));
+  check('el límite aplicado es el de la organización (12 h)', suya?.limiteHoras === 12, String(suya?.limiteHoras));
+
+  // La clave: NO se registran 52 horas, se registran 12.
+  const cerrado = await db.query(
+    `SELECT type, source, event_time FROM clock_events
+      WHERE user_id = $1 ORDER BY event_time DESC LIMIT 1`,
+    [abandId]
+  );
+  check('la salida se marca con origen «auto», no como un fichaje real',
+    cerrado.rows[0]?.source === 'auto', cerrado.rows[0]?.source);
+  const durMs = new Date(cerrado.rows[0].event_time) - hace52h;
+  check('la jornada queda en 12 h y no en 52', Math.round(durMs / 3600000) === 12, `(${Math.round(durMs / 3600000)} h)`);
+
+  // Idempotencia: pasarlo dos veces no debe volver a cerrar nada.
+  cerradas = await runAutoClose();
+  check('un segundo barrido no vuelve a cerrarla', !cerradas.some((c) => c.userId === abandId));
+
+  // Queda constancia y marcada como incidencia, no como jornada normal.
+  r = await admin.req('GET', '/api/corrections/audit');
+  const autoLog = r.data.logs.find((l) => l.action === 'shift_auto_closed');
+  check('el cierre queda en la auditoría', Boolean(autoLog), 'sin entrada shift_auto_closed');
+  check('la auditoría explica el motivo', /sin marcaje de salida/.test(autoLog?.reason ?? ''));
+
+  r = await admin.req('GET', '/api/reports/overview');
+  const abandRow = r.data.staff.find((p) => p.id === abandId);
+  check('el panel la cuenta como incidencia', (abandRow?.incidentDays.length ?? 0) > 0, JSON.stringify(abandRow?.incidentDays));
+
+  const abandMonth = hace52h.toLocaleDateString('en-CA').slice(0, 7);
+  r = await admin.req('GET', `/api/reports/employee?userId=${abandId}&month=${abandMonth}&format=csv`);
+  check('el informe advierte de que la salida es estimada',
+    /estimada por el sistema/.test(String(r.data)), String(r.data).slice(0, 300));
+
+  // Una jornada dentro del límite no se toca.
+  const hace2h = new Date(Date.now() - 2 * 3600 * 1000);
+  await db.query(
+    `INSERT INTO clock_events (org_id, user_id, type, event_time, recorded_at, source)
+     VALUES ((SELECT org_id FROM users WHERE id = $1), $1, 'in', $2, $2, 'web')`,
+    [emp2Id, hace2h.toISOString()]
+  );
+  cerradas = await runAutoClose();
+  check('una jornada de 2 h no se cierra', !cerradas.some((c) => c.userId === emp2Id));
+
+  // Para lo que queda se abre una jornada nueva de 30 h a la persona de la prueba.
+  // Va DESPUÉS del cierre automático anterior (que quedó en -40 h), porque si el
+  // último marcaje por fecha fuera una salida, no habría jornada abierta que cerrar.
+  const abrirJornada30h = () =>
+    db.query(
+      `INSERT INTO clock_events (org_id, user_id, type, event_time, recorded_at, source)
+       VALUES ((SELECT org_id FROM users WHERE id = $1), $1, 'in', $2, $2, 'web')`,
+      [abandId, new Date(Date.now() - 30 * 3600 * 1000).toISOString()]
+    );
+
+  // Con el cierre automático desactivado, el barrido no actúa.
+  await db.query('UPDATE organizations SET auto_close_enabled = FALSE WHERE id = $1', [adminOrgId]);
+  await abrirJornada30h();
+  cerradas = await runAutoClose();
+  check('con el ajuste desactivado no cierra nada', !cerradas.some((c) => c.userId === abandId),
+    JSON.stringify(cerradas.map((c) => c.userId)));
+  await db.query('UPDATE organizations SET auto_close_enabled = TRUE WHERE id = $1', [adminOrgId]);
+
+  // El tope de la persona manda sobre el de la organización: con 24 h propias, una
+  // jornada de 30 h se cierra, pero al límite de 24 y no al de 12 de la empresa.
+  r = await admin.req('PUT', `/api/users/${abandId}`, { maxShiftHours: 24 });
+  check('se puede fijar un tope propio para una persona', r.status === 200, JSON.stringify(r.data));
+  cerradas = await runAutoClose();
+  check('con tope propio de 24 h una jornada de 30 h sí se cierra',
+    cerradas.some((c) => c.userId === abandId && c.limiteHoras === 24),
+    JSON.stringify(cerradas.map((c) => [c.userId, c.limiteHoras])));
+
+  r = await admin.req('GET', '/api/auth/me');
+  check('el límite efectivo llega en /auth/me', typeof r.data?.org?.maxShiftHours === 'number', JSON.stringify(r.data?.org));
+
+  await db.end();
+
   console.log(`\nResultado: ${passed} OK, ${failed} fallos`);
   process.exit(failed ? 1 : 0);
 }

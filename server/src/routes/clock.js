@@ -193,7 +193,7 @@ clockRouter.get('/summary', validate(historySchema, 'query'), async (req, res, n
     // mes y cierra ya en el siguiente (y al revés). Sin el margen se perdería el
     // marcaje de salida y la jornada contaría 0 horas.
     const { rows } = await query(
-      `SELECT type, event_time FROM clock_events
+      `SELECT type, event_time, source FROM clock_events
        WHERE user_id = $1
          AND event_time >= (($2::date) - INTERVAL '1 day')
          AND event_time < (($2::date) + INTERVAL '1 month' + INTERVAL '1 day')
@@ -215,6 +215,7 @@ clockRouter.get('/summary', validate(historySchema, 'query'), async (req, res, n
         breakMs: d.breakMs,
         incomplete: d.incomplete,
         review: d.review,
+        autoClosed: d.autoClosed,
         // Tramos cerrados de la jornada: el frontend los dibuja como línea de
         // tiempo. Se envían como ISO para no depender del reloj del navegador.
         periods: d.periods.map((p) => ({

@@ -15,7 +15,7 @@ Sistema de control horario (fichaje digital) conforme a la normativa española y
 - `server/src/routes/` — auth, clock, orgs, users, corrections, reports.
 - `server/src/services/` — máquina de estados de fichaje, cálculo de horas, email, PDF/CSV, auditoría.
 - `client/src/pages/` — Login, SetPassword (invitación y restablecimiento), ForgotPassword, Privacy, Dashboard (empleado), admin/*.
-- `client/src/hooks/useIdleLogout.js` — logout automático a los 2 min de inactividad.
+- `client/src/hooks/useIdleLogout.js` — logout automático por inactividad. Exporta `IDLE_MINUTES` (10): **cambia solo esa constante**, los textos de la interfaz y del pie la leen de ahí.
 - `client/src/hooks/useOrgScope.js` — organización activa del superadmin; las pantallas admin **no deben pedir datos hasta que `ready` sea true**.
 - `client/src/styles.css` — sistema de diseño completo en tokens. Tema claro único; no hay clases sueltas de color, todo sale de las variables de `:root`.
 - `client/src/brand.js` — nombre y textos de marca. **Único sitio donde cambiar el nombre del producto.**

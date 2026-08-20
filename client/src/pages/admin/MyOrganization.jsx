@@ -39,6 +39,8 @@ export default function MyOrganization() {
         selfEntryEnabled: o.selfEntryEnabled,
         lunchStart: o.lunchStart,
         lunchEnd: o.lunchEnd,
+        autoCloseEnabled: o.autoCloseEnabled,
+        maxShiftHours: o.maxShiftHours,
       });
     } catch (err) {
       setError(err.message);
@@ -56,7 +58,10 @@ export default function MyOrganization() {
     setNotice('');
     setBusy(true);
     try {
-      await api('PUT', '/api/orgs/mine', form);
+      await api('PUT', '/api/orgs/mine', {
+        ...form,
+        maxShiftHours: Number(form.maxShiftHours),
+      });
       setNotice('Datos y ajustes guardados. El cambio queda en la auditoría.');
       // El ajuste de alta manual y el horario de comida viajan en /auth/me: hay que
       // recargarlo para que el formulario de jornada use ya los valores nuevos.
@@ -165,6 +170,53 @@ export default function MyOrganization() {
                 </Field>
                 <Field label="Fin de la pausa de comida" htmlFor="m-lend">
                   <input id="m-lend" type="time" value={form.lunchEnd} onChange={set('lunchEnd')} />
+                </Field>
+              </div>
+
+              <hr
+                style={{
+                  margin: '1.75rem 0 1.25rem',
+                  border: 0,
+                  borderTop: '1px solid var(--line)',
+                }}
+              />
+
+              <div className="switch-row">
+                <label className="switch">
+                  <input
+                    type="checkbox"
+                    checked={form.autoCloseEnabled}
+                    onChange={set('autoCloseEnabled')}
+                  />
+                  <span className="switch__track" aria-hidden="true"><span className="switch__knob" /></span>
+                  <span className="switch__label">
+                    Cerrar automáticamente las jornadas que nadie cierra
+                    <span className="switch__hint">
+                      Una jornada abierta cuenta indefinidamente: sin esto, un olvido de fichar la
+                      salida puede producir un registro de 50 horas. El cierre se marca como
+                      estimación del sistema y la jornada queda pendiente de confirmar, nunca se
+                      presenta como un fichaje real.
+                    </span>
+                  </span>
+                </label>
+              </div>
+
+              <div className="form-grid" style={{ marginTop: '1.25rem' }}>
+                <Field
+                  label="Límite de jornada (horas)"
+                  htmlFor="m-maxshift"
+                  hint="Tope de seguridad, NO la jornada contratada. Debe quedar por encima de la jornada más larga real: si se pone al nivel de la jornada normal, recortaría horas extra efectivamente trabajadas."
+                >
+                  <input
+                    id="m-maxshift"
+                    type="number"
+                    min="1"
+                    max="24"
+                    step="0.5"
+                    value={form.maxShiftHours}
+                    onChange={set('maxShiftHours')}
+                    disabled={!form.autoCloseEnabled}
+                  />
                 </Field>
               </div>
             </div>

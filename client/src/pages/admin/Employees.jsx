@@ -100,7 +100,7 @@ export default function Employees() {
 
   async function onSaveEdit(e) {
     e.preventDefault();
-    const { id, fullName, nifNie, contractType, weeklyHours, role } = editing;
+    const { id, fullName, nifNie, contractType, weeklyHours, role, maxShiftHours } = editing;
     const r = await run(
       () => api('PUT', `/api/users/${id}`, {
         fullName,
@@ -108,6 +108,8 @@ export default function Employees() {
         contractType,
         weeklyHours: Number(weeklyHours),
         role,
+        // Vacío = vuelve al tope de la organización.
+        maxShiftHours: maxShiftHours === '' || maxShiftHours === null ? '' : Number(maxShiftHours),
       }),
       'Datos del empleado actualizados. El cambio queda en la auditoría.'
     );
@@ -381,6 +383,22 @@ export default function Employees() {
                   >
                     {CONTRACTS.map((c) => <option key={c}>{c}</option>)}
                   </select>
+                </Field>
+                <Field
+                  label="Límite de jornada (h)"
+                  htmlFor="e-maxshift"
+                  hint="Excepción para esta persona (guardias, turnos largos). Vacío = el de la organización. No es su jornada contratada."
+                >
+                  <input
+                    id="e-maxshift"
+                    type="number"
+                    min="1"
+                    max="24"
+                    step="0.5"
+                    placeholder="Por defecto"
+                    value={editing.maxShiftHours ?? ''}
+                    onChange={(e) => setEditing((s) => ({ ...s, maxShiftHours: e.target.value }))}
+                  />
                 </Field>
                 <Field
                   label="Rol"

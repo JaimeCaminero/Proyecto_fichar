@@ -38,6 +38,10 @@ export function createApp() {
           scriptSrc: ["'self'"],
           styleSrc: ["'self'", "'unsafe-inline'"],
           imgSrc: ["'self'", 'data:'],
+          // Inter se sirve desde nuestro propio origen (client/public/fonts), no
+          // desde Google Fonts: la CSP no admite terceros y nuestra información de
+          // protección de datos afirma que no hay transferencias internacionales.
+          fontSrc: ["'self'"],
           connectSrc: ["'self'"],
           objectSrc: ["'none'"],
           frameAncestors: ["'none'"],

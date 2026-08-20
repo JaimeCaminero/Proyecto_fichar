@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>ProTrack - User Profile &amp; Settings</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+          darkMode: "class",
+          theme: {
+            extend: {
+              "colors": {
+                      "surface-container-lowest": "#ffffff",
+                      "tertiary-container": "#006f4b",
+                      "primary-fixed": "#dfe0ff",
+                      "tertiary-fixed-dim": "#4edea3",
+                      "tertiary-fixed": "#6ffbbe",
+                      "secondary-container": "#b0baff",
+                      "on-primary-fixed-variant": "#0029d2",
+                      "surface-container-low": "#faf1f6",
+                      "on-tertiary-fixed-variant": "#005236",
+                      "on-primary-fixed": "#000d60",
+                      "primary-fixed-dim": "#bbc3ff",
+                      "on-error-container": "#93000a",
+                      "on-secondary-fixed-variant": "#38427e",
+                      "tertiary": "#005438",
+                      "on-secondary-fixed": "#081351",
+                      "error": "#ba1a1a",
+                      "on-surface-variant": "#444657",
+                      "status-alert": "#FF7E67",
+                      "surface-tint": "#2142fd",
+                      "primary": "#002ad9",
+                      "background-alt": "#FAFAFA",
+                      "border-subtle": "#E5E7EB",
+                      "inverse-surface": "#332f33",
+                      "outline-variant": "#c4c5da",
+                      "secondary": "#505a98",
+                      "on-background": "#1e1b1e",
+                      "on-surface": "#1e1b1e",
+                      "inverse-on-surface": "#f7eff3",
+                      "surface-container": "#f4ecf0",
+                      "on-tertiary-container": "#68f5b8",
+                      "surface-bright": "#fff7fb",
+                      "secondary-fixed-dim": "#bbc3ff",
+                      "outline": "#757688",
+                      "on-primary": "#ffffff",
+                      "status-active": "#10B981",
+                      "surface-container-highest": "#e8e0e5",
+                      "on-error": "#ffffff",
+                      "error-container": "#ffdad6",
+                      "on-tertiary": "#ffffff",
+                      "on-secondary-container": "#3e4885",
+                      "inverse-primary": "#bbc3ff",
+                      "primary-container": "#2545ff",
+                      "surface-container-high": "#eee6ea",
+                      "surface": "#fff7fb",
+                      "on-tertiary-fixed": "#002113",
+                      "secondary-fixed": "#dee0ff",
+                      "background": "#fff7fb",
+                      "surface-dim": "#e0d8dc",
+                      "surface-variant": "#e8e0e5",
+                      "on-secondary": "#ffffff",
+                      "on-primary-container": "#d7daff"
+              },
+              "borderRadius": {
+                      "DEFAULT": "0.25rem",
+                      "lg": "0.5rem",
+                      "xl": "0.75rem",
+                      "full": "9999px"
+              },
+              "spacing": {
+                      "base": "8px",
+                      "margin-desktop": "40px",
+                      "container-max": "1280px",
+                      "margin-mobile": "16px",
+                      "gutter": "24px"
+              },
+              "fontFamily": {
+                      "headline-md": [
+                              "Inter"
+                      ],
+                      "label-sm": [
+                              "Inter"
+                      ],
+                      "headline-lg-mobile": [
+                              "Inter"
+                      ],
+                      "body-lg": [
+                              "Inter"
+                      ],
+                      "headline-lg": [
+                              "Inter"
+                      ],
+                      "display-lg": [
+                              "Inter"
+                      ],
+                      "body-md": [
+                              "Inter"
+                      ],
+                      "label-md": [
+                              "Inter"
+                      ]
+              },
+              "fontSize": {
+                      "headline-md": [
+                              "24px",
+                              {
+                                      "lineHeight": "32px",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "label-sm": [
+                              "12px",
+                              {
+                                      "lineHeight": "16px",
+                                      "letterSpacing": "0.05em",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "headline-lg-mobile": [
+                              "24px",
+                              {
+                                      "lineHeight": "32px",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "body-lg": [
+                              "18px",
+                              {
+                                      "lineHeight": "28px",
+                                      "fontWeight": "400"
+                              }
+                      ],
+                      "headline-lg": [
+                              "32px",
+                              {
+                                      "lineHeight": "40px",
+                                      "letterSpacing": "-0.01em",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "display-lg": [
+                              "48px",
+                              {
+                                      "lineHeight": "56px",
+                                      "letterSpacing": "-0.02em",
+                                      "fontWeight": "700"
+                              }
+                      ],
+                      "body-md": [
+                              "16px",
+                              {
+                                      "lineHeight": "24px",
+                                      "fontWeight": "400"
+                              }
+                      ],
+                      "label-md": [
+                              "14px",
+                              {
+                                      "lineHeight": "20px",
+                                      "fontWeight": "500"
+                              }
+                      ]
+              }
+      },
+          },
+        }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .material-symbols-outlined[data-weight="fill"] {
+            font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        
+        /* Custom scrollbar for side nav */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(0, 0, 0, 0.1); 
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(0, 0, 0, 0.2); 
+        }
+    </style>
+</head>
+<body class="bg-background-alt text-on-background font-body-md min-h-screen flex antialiased">
+<!-- SideNavBar (Hidden on Mobile) -->
+<aside class="hidden md:flex h-screen w-64 fixed left-0 top-0 backdrop-blur-xl bg-surface/80 dark:bg-inverse-surface/80 shadow-[0px_4px_20px_rgba(12,23,84,0.05)] flex-col z-40 py-base">
+<!-- Header -->
+<div class="px-6 py-6 mb-4 flex items-center gap-3">
+<div class="w-10 h-10 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center font-bold">
+                PT
+            </div>
+<div>
+<h1 class="font-headline-md text-headline-md font-bold text-primary dark:text-inverse-primary">ProTrack</h1>
+<p class="font-label-sm text-label-sm text-on-surface-variant">Enterprise Edition</p>
+</div>
+</div>
+<!-- Navigation Links -->
+<nav class="flex-1 px-4 space-y-1">
+<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant dark:text-surface-variant hover:text-primary hover:bg-surface-container-high dark:hover:bg-surface-variant transition-colors duration-200 group" href="#">
+<span class="material-symbols-outlined text-on-surface-variant group-hover:text-primary transition-colors" data-icon="dashboard">dashboard</span>
+<span class="font-label-md text-label-md">Dashboard</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant dark:text-surface-variant hover:text-primary hover:bg-surface-container-high dark:hover:bg-surface-variant transition-colors duration-200 group" href="#">
+<span class="material-symbols-outlined text-on-surface-variant group-hover:text-primary transition-colors" data-icon="calendar_month">calendar_month</span>
+<span class="font-label-md text-label-md">Timesheet</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant dark:text-surface-variant hover:text-primary hover:bg-surface-container-high dark:hover:bg-surface-variant transition-colors duration-200 group" href="#">
+<span class="material-symbols-outlined text-on-surface-variant group-hover:text-primary transition-colors" data-icon="group">group</span>
+<span class="font-label-md text-label-md">Team</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-primary dark:text-inverse-primary font-bold border-r-4 border-primary bg-primary-container/10" href="#">
+<span class="material-symbols-outlined text-primary" data-icon="person" data-weight="fill">person</span>
+<span class="font-label-md text-label-md">Profile</span>
+</a>
+</nav>
+<!-- CTA / Footer -->
+<div class="px-4 mt-auto mb-6">
+<button class="w-full py-3 px-4 rounded-lg bg-surface-container-high hover:bg-primary-container/20 text-primary font-label-md text-label-md font-semibold transition-colors flex items-center justify-center gap-2">
+<span class="material-symbols-outlined text-sm" data-icon="assessment">assessment</span>
+                View Reports
+            </button>
+</div>
+</aside>
+<!-- Main Content Area -->
+<main class="flex-1 md:ml-64 flex flex-col min-h-screen">
+<!-- TopNavBar -->
+<header class="docked full-width top-0 sticky z-50 backdrop-blur-xl bg-surface/80 dark:bg-inverse-surface/80 border-b border-border-subtle shadow-[0px_4px_20px_rgba(12,23,84,0.05)]">
+<div class="flex justify-between items-center h-16 px-margin-mobile md:px-margin-desktop">
+<!-- Mobile Brand (Hidden on Desktop) -->
+<div class="md:hidden flex items-center gap-2">
+<h1 class="font-headline-md text-headline-md font-extrabold text-primary dark:text-inverse-primary">ProTrack</h1>
+</div>
+<!-- Desktop Left Spacer (Search could go here) -->
+<div class="hidden md:flex flex-1">
+<h2 class="font-headline-md text-headline-md font-semibold text-on-surface">Profile Settings</h2>
+</div>
+<!-- Right Actions -->
+<div class="flex items-center gap-4">
+<button class="hidden lg:flex items-center gap-2 px-4 py-2 rounded-full border border-border-subtle hover:border-primary text-primary font-label-md text-label-md transition-colors h-11">
+                        Clock Out
+                    </button>
+<button class="hidden lg:flex items-center gap-2 px-6 py-2 rounded-full bg-primary hover:bg-primary/90 text-on-primary font-label-md text-label-md transition-colors shadow-sm h-11">
+                        Clock In
+                    </button>
+<button class="p-2 rounded-full text-on-surface-variant hover:bg-surface-container-high transition-colors relative">
+<span class="material-symbols-outlined" data-icon="notifications">notifications</span>
+<span class="absolute top-2 right-2 w-2 h-2 bg-error rounded-full"></span>
+</button>
+<button class="w-10 h-10 rounded-full overflow-hidden border border-border-subtle focus:ring-2 focus:ring-primary focus:outline-none">
+<img alt="User Profile" class="w-full h-full object-cover" data-alt="Professional corporate headshot of an employee in a modern light-filled office space. Bright, clean, corporate modern aesthetic with soft lighting and a neutral background. High-quality photography style suitable for an enterprise profile avatar." src="https://lh3.googleusercontent.com/aida-public/AB6AXuD-FJs2XtTmRJW0bWt-JwlvSkk2iv-o7cfZQY3-wv3Vfpx6uC6IwqM-BLdXOl_SU9Lj3x0yVjU88PYUsvoplFYuNBBNpjB6n5yCyaG_lY7zUyAd10GfEYl6eGTdQLYp8_-tqSj4M2go4KTYqrqbWQKfrej6lL16dla877zf69AEPtrqOMqLM6PFFeA2dBYukxNJPOjSrix4zV3bWo934PiRkxdpvjzKsPaPn4cOycDgTNc9jFu8vtRG"/>
+</button>
+</div>
+</div>
+</header>
+<!-- Canvas -->
+<div class="flex-1 px-margin-mobile md:px-margin-desktop py-8 max-w-container-max mx-auto w-full">
+<div class="mb-8">
+<h1 class="font-display-lg text-headline-lg-mobile md:text-display-lg font-bold text-on-surface mb-2">My Profile</h1>
+<p class="font-body-lg text-body-lg text-on-surface-variant">Manage your personal information and application preferences.</p>
+</div>
+<!-- Bento Grid Layout -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter">
+<!-- Left Column: Identity & Employment (Takes up 4 cols on desktop) -->
+<div class="lg:col-span-4 flex flex-col gap-gutter">
+<!-- Identity Card -->
+<div class="bg-surface-container-lowest rounded-xl p-6 shadow-[0px_4px_20px_rgba(12,23,84,0.05)] border border-border-subtle/50 relative overflow-hidden group">
+<div class="absolute top-0 left-0 w-full h-24 bg-gradient-to-r from-primary-container to-secondary-container opacity-20"></div>
+<div class="relative z-10 flex flex-col items-center mt-6">
+<div class="w-24 h-24 rounded-full overflow-hidden border-4 border-surface-container-lowest shadow-md mb-4 relative">
+<img alt="Employee Photo" class="w-full h-full object-cover" data-alt="Professional corporate headshot of an employee in a modern light-filled office space. Bright, clean, corporate modern aesthetic with soft lighting and a neutral background. High-quality photography style suitable for an enterprise profile avatar." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAsXTPjnqxfTlEupOejl55sJOgw1izWfz9B152SmRJcTzr8JC2vFm63_JC2G3CekfBMGzYKhDtvHTW9nm5inRlvFT_0B4nazi7k1JatgKFtznagOpgetLViK-Ttm8F9XBn8iyTrFgKd-PQJ1Zl5ooOsGBNj7ZDCZnxou-MN6-AES9g9b_rhgs11RtPaF0cC953OLqHXlo3BDBToJtG3pa-lQBYmObeyt4FqcDAHk1bW8df8DGbXZ3Hs"/>
+<button class="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+<span class="material-symbols-outlined text-white" data-icon="photo_camera">photo_camera</span>
+</button>
+</div>
+<h2 class="font-headline-md text-headline-md text-on-surface text-center">Alex Chen</h2>
+<p class="font-body-md text-body-md text-primary mt-1">Senior Product Designer</p>
+<div class="mt-4 flex gap-2">
+<span class="px-3 py-1 bg-surface-container text-on-surface-variant rounded-full font-label-sm text-label-sm inline-flex items-center gap-1">
+<span class="w-2 h-2 rounded-full bg-status-active"></span>
+                                    Active
+                                </span>
+<span class="px-3 py-1 bg-surface-container text-on-surface-variant rounded-full font-label-sm text-label-sm">
+                                    ID: EMP-8492
+                                </span>
+</div>
+</div>
+</div>
+<!-- Employment Details -->
+<div class="bg-surface-container-lowest rounded-xl p-6 shadow-[0px_4px_20px_rgba(12,23,84,0.05)] border border-border-subtle/50">
+<h3 class="font-headline-md text-headline-md text-on-surface mb-4 flex items-center gap-2">
+<span class="material-symbols-outlined text-primary" data-icon="work">work</span>
+                            Employment Details
+                        </h3>
+<div class="space-y-4">
+<div>
+<label class="font-label-sm text-label-sm text-on-surface-variant block mb-1">Department</label>
+<p class="font-body-md text-body-md text-on-surface font-medium">Design &amp; User Experience</p>
+</div>
+<hr class="border-border-subtle"/>
+<div>
+<label class="font-label-sm text-label-sm text-on-surface-variant block mb-1">Manager</label>
+<div class="flex items-center gap-2 mt-1">
+<div class="w-8 h-8 rounded-full bg-surface-container-high flex items-center justify-center text-xs font-bold text-on-surface-variant">
+                                        SJ
+                                    </div>
+<p class="font-body-md text-body-md text-on-surface font-medium">Sarah Jenkins</p>
+</div>
+</div>
+<hr class="border-border-subtle"/>
+<div>
+<label class="font-label-sm text-label-sm text-on-surface-variant block mb-1">Start Date</label>
+<p class="font-body-md text-body-md text-on-surface font-medium">October 15, 2021</p>
+</div>
+</div>
+</div>
+</div>
+<!-- Right Column: Settings & Forms (Takes up 8 cols on desktop) -->
+<div class="lg:col-span-8 flex flex-col gap-gutter">
+<!-- Personal Information Form -->
+<div class="bg-surface-container-lowest rounded-xl shadow-[0px_4px_20px_rgba(12,23,84,0.05)] border border-border-subtle/50 overflow-hidden">
+<div class="p-6 border-b border-border-subtle flex justify-between items-center">
+<h3 class="font-headline-md text-headline-md text-on-surface">Personal Information</h3>
+<button class="text-primary font-label-md text-label-md hover:underline">Edit</button>
+</div>
+<div class="p-6">
+<div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+<div>
+<label class="font-label-sm text-label-sm text-on-surface-variant block mb-2">First Name</label>
+<input class="w-full px-4 py-2 bg-surface-container-lowest border border-border-subtle rounded-lg text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-colors" readonly="" type="text" value="Alex"/>
+</div>
+<div>
+<label class="font-label-sm text-label-sm text-on-surface-variant block mb-2">Last Name</label>
+<input class="w-full px-4 py-2 bg-surface-container-lowest border border-border-subtle rounded-lg text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-colors" readonly="" type="text" value="Chen"/>
+</div>
+<div>
+<label class="font-label-sm text-label-sm text-on-surface-variant block mb-2">Email Address</label>
+<input class="w-full px-4 py-2 bg-surface-container-lowest border border-border-subtle rounded-lg text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-colors" readonly="" type="email" value="alex.chen@protrack.com"/>
+</div>
+<div>
+<label class="font-label-sm text-label-sm text-on-surface-variant block mb-2">Phone Number</label>
+<input class="w-full px-4 py-2 bg-surface-container-lowest border border-border-subtle rounded-lg text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-colors" readonly="" type="tel" value="+1 (555) 123-4567"/>
+</div>
+<div class="md:col-span-2">
+<label class="font-label-sm text-label-sm text-on-surface-variant block mb-2">Location</label>
+<input class="w-full px-4 py-2 bg-surface-container-lowest border border-border-subtle rounded-lg text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-colors" readonly="" type="text" value="San Francisco Hub, Floor 4, Desk 42B"/>
+</div>
+</div>
+</div>
+</div>
+<!-- Preferences -->
+<div class="bg-surface-container-lowest rounded-xl shadow-[0px_4px_20px_rgba(12,23,84,0.05)] border border-border-subtle/50 overflow-hidden">
+<div class="p-6 border-b border-border-subtle">
+<h3 class="font-headline-md text-headline-md text-on-surface">System Preferences</h3>
+</div>
+<div class="divide-y divide-border-subtle">
+<!-- Notification Toggle -->
+<div class="p-6 flex items-center justify-between hover:bg-surface/50 transition-colors">
+<div>
+<p class="font-body-md text-body-md font-medium text-on-surface mb-1">Email Notifications</p>
+<p class="font-label-sm text-label-sm text-on-surface-variant">Receive daily summaries and timesheet approval alerts.</p>
+</div>
+<label class="relative inline-flex items-center cursor-pointer">
+<input checked="" class="sr-only peer" type="checkbox"/>
+<div class="w-11 h-6 bg-surface-variant peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border-subtle after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+</label>
+</div>
+<!-- App Theme -->
+<div class="p-6 flex items-center justify-between hover:bg-surface/50 transition-colors">
+<div>
+<p class="font-body-md text-body-md font-medium text-on-surface mb-1">Appearance</p>
+<p class="font-label-sm text-label-sm text-on-surface-variant">Choose your preferred application theme.</p>
+</div>
+<div class="flex bg-surface-container rounded-lg p-1">
+<button class="px-4 py-1.5 rounded-md bg-surface-container-lowest shadow-sm text-on-surface font-label-sm text-label-sm flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px]" data-icon="light_mode">light_mode</span>
+                                        Light
+                                    </button>
+<button class="px-4 py-1.5 rounded-md text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm flex items-center gap-2 transition-colors">
+<span class="material-symbols-outlined text-[18px]" data-icon="dark_mode">dark_mode</span>
+                                        Dark
+                                    </button>
+</div>
+</div>
+<!-- Time Format -->
+<div class="p-6 flex items-center justify-between hover:bg-surface/50 transition-colors">
+<div>
+<p class="font-body-md text-body-md font-medium text-on-surface mb-1">Time Format</p>
+<p class="font-label-sm text-label-sm text-on-surface-variant">Display preference for timesheets.</p>
+</div>
+<select class="bg-surface-container-lowest border border-border-subtle text-on-surface font-label-md text-label-md rounded-lg focus:ring-primary focus:border-primary block p-2.5 outline-none">
+<option>12-hour (AM/PM)</option>
+<option>24-hour</option>
+</select>
+</div>
+</div>
+</div>
+<!-- Security / Destructive Actions -->
+<div class="bg-surface-container-lowest rounded-xl shadow-[0px_4px_20px_rgba(12,23,84,0.05)] border border-border-subtle/50 p-6 flex items-center justify-between">
+<div>
+<h3 class="font-headline-md text-headline-md text-on-surface mb-1">Password &amp; Security</h3>
+<p class="font-label-sm text-label-sm text-on-surface-variant">Last changed 45 days ago. Requires SSO.</p>
+</div>
+<button class="px-4 py-2 border border-border-subtle hover:bg-surface-container rounded-lg text-on-surface font-label-md text-label-md transition-colors">
+                            Manage Security
+                        </button>
+</div>
+</div>
+</div>
+</div>
+</main>
+</body></html>

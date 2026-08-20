@@ -26,6 +26,9 @@ const employeeSchema = z.object({
   nifNie: nifNieSchema,
   contractType: z.string().trim().min(2).max(100).default('Tiempo completo'),
   weeklyHours: z.coerce.number().min(1).max(60).default(40),
+  // Tope de seguridad de un tramo abierto para ESTA persona. Vacío = el de su
+  // organización. No es su jornada contratada: eso es `weeklyHours`.
+  maxShiftHours: z.union([z.coerce.number().min(1).max(24), z.literal('')]).optional().nullable(),
   orgId: z.coerce.number().int().positive().optional(), // solo superadmin
 });
 
@@ -46,7 +49,8 @@ usersRouter.get('/', async (req, res, next) => {
     if (!orgId) return res.status(400).json({ error: 'Falta orgId' });
 
     const { rows } = await query(
-      `SELECT id, email, full_name, nif_nie, contract_type, weekly_hours, role, status, created_at
+      `SELECT id, email, full_name, nif_nie, contract_type, weekly_hours, role, status,
+              max_shift_hours, created_at
        FROM users WHERE org_id = $1 ORDER BY created_at DESC`,
       [orgId]
     );
@@ -62,6 +66,7 @@ usersRouter.get('/', async (req, res, next) => {
         nifValid: r.nif_nie ? isValidNifNie(r.nif_nie) : null,
         contractType: r.contract_type,
         weeklyHours: Number(r.weekly_hours),
+        maxShiftHours: r.max_shift_hours === null ? null : Number(r.max_shift_hours),
         role: r.role,
         status: r.status,
         createdAt: r.created_at,
@@ -169,12 +174,20 @@ usersRouter.put('/:id', validate(updateSchema), async (req, res, next) => {
         contract_type: req.body.contractType ?? target.contract_type,
         weekly_hours: req.body.weeklyHours ?? target.weekly_hours,
         role: req.body.role ?? target.role,
+        // Cadena vacía = volver al tope de la organización.
+        max_shift_hours:
+          req.body.maxShiftHours === undefined
+            ? target.max_shift_hours
+            : req.body.maxShiftHours === '' || req.body.maxShiftHours === null
+              ? null
+              : req.body.maxShiftHours,
       };
       await client.query(
         `UPDATE users SET full_name=$1, nif_nie=$2, contract_type=$3, weekly_hours=$4, role=$5,
-                          updated_at=NOW()
-         WHERE id=$6`,
-        [fields.full_name, fields.nif_nie, fields.contract_type, fields.weekly_hours, fields.role, targetId]
+                          max_shift_hours=$6, updated_at=NOW()
+         WHERE id=$7`,
+        [fields.full_name, fields.nif_nie, fields.contract_type, fields.weekly_hours, fields.role,
+         fields.max_shift_hours, targetId]
       );
 
       await audit(client, {
@@ -189,6 +202,7 @@ usersRouter.put('/:id', validate(updateSchema), async (req, res, next) => {
           nifNie: target.nif_nie,
           contractType: target.contract_type,
           weeklyHours: Number(target.weekly_hours),
+          maxShiftHours: target.max_shift_hours === null ? null : Number(target.max_shift_hours),
           role: target.role,
         },
         newValue: {
@@ -196,6 +210,7 @@ usersRouter.put('/:id', validate(updateSchema), async (req, res, next) => {
           nifNie: fields.nif_nie,
           contractType: fields.contract_type,
           weeklyHours: Number(fields.weekly_hours),
+          maxShiftHours: fields.max_shift_hours === null ? null : Number(fields.max_shift_hours),
           role: fields.role,
         },
         reason: 'Actualización de datos del empleado',

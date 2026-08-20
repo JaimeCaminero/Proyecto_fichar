@@ -24,7 +24,7 @@ const formatSchema = z.enum(['pdf', 'csv']).default('pdf');
  */
 async function streamReport(res, { org, user, month, format }) {
   const { rows: events } = await query(
-    `SELECT type, event_time FROM clock_events
+    `SELECT type, event_time, source FROM clock_events
       WHERE user_id = $1
         AND event_time >= (($2::date) - INTERVAL '1 day')
         AND event_time < (($2::date) + INTERVAL '1 month' + INTERVAL '1 day')
@@ -88,7 +88,7 @@ reportsRouter.get(
       // Una sola consulta para toda la plantilla, con el día de margen que
       // necesitan los turnos nocturnos.
       const { rows: events } = await query(
-        `SELECT user_id, type, event_time FROM clock_events
+        `SELECT user_id, type, event_time, source FROM clock_events
           WHERE org_id = $1
             AND event_time >= (($2::date) - INTERVAL '1 day')
             AND event_time < (($2::date) + INTERVAL '1 month' + INTERVAL '1 day')
@@ -122,7 +122,9 @@ reportsRouter.get(
         const days = dailyBreakdown(byUser.get(p.id) ?? [], { timeZone: TZ, month });
         const monthMs = days.reduce((acc, d) => acc + d.workedMs, 0);
         const today = days.find((d) => d.date === todayKey);
-        const incidents = days.filter((d) => d.incomplete || d.review);
+        // Un cierre estimado por el sistema también es una incidencia: hay que
+        // confirmarlo o subsanarlo, no es una jornada cerrada por nadie.
+        const incidents = days.filter((d) => d.incomplete || d.review || d.autoClosed);
 
         const last = lastByUser.get(p.id) ?? null;
         const state = stateFromLastEvent(last?.type);
@@ -199,7 +201,7 @@ reportsRouter.get(
       const parts = [];
       for (const user of people) {
         const { rows: events } = await query(
-          `SELECT type, event_time FROM clock_events
+          `SELECT type, event_time, source FROM clock_events
             WHERE user_id = $1
               AND event_time >= (($2::date) - INTERVAL '1 day')
               AND event_time < (($2::date) + INTERVAL '1 month' + INTERVAL '1 day')

@@ -73,11 +73,15 @@ authRouter.get('/me', requireAuth, async (req, res, next) => {
     let org = null;
     if (u.org_id) {
       const { rows } = await query(
-        `SELECT id, name, self_entry_enabled,
-                to_char(lunch_start, 'HH24:MI') AS lunch_start,
-                to_char(lunch_end,   'HH24:MI') AS lunch_end
-           FROM organizations WHERE id = $1`,
-        [u.org_id]
+        `SELECT o.id, o.name, o.self_entry_enabled, o.auto_close_enabled,
+                to_char(o.lunch_start, 'HH24:MI') AS lunch_start,
+                to_char(o.lunch_end,   'HH24:MI') AS lunch_end,
+                -- El tope de la persona manda sobre el de su organización.
+                COALESCE(u.max_shift_hours, o.max_shift_hours) AS max_shift_hours
+           FROM organizations o
+           JOIN users u ON u.id = $2
+          WHERE o.id = $1`,
+        [u.org_id, u.id]
       );
       const o = rows[0];
       if (o) {
@@ -87,6 +91,10 @@ authRouter.get('/me', requireAuth, async (req, res, next) => {
           selfEntryEnabled: o.self_entry_enabled,
           lunchStart: o.lunch_start,
           lunchEnd: o.lunch_end,
+          // Tope de seguridad de un tramo abierto, para que la interfaz pueda
+          // avisar de a qué hora se cerraría la jornada si nadie ficha la salida.
+          autoCloseEnabled: o.auto_close_enabled,
+          maxShiftHours: Number(o.max_shift_hours),
         };
       }
     }

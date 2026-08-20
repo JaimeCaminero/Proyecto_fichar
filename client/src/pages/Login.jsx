@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams, Navigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import AuthShell from '../components/AuthShell.jsx';
 import { Alert, Field } from '../components/Ui.jsx';
+import { IDLE_MINUTES } from '../hooks/useIdleLogout.js';
 
 export default function Login() {
   const { user, login } = useAuth();
@@ -39,7 +40,7 @@ export default function Login() {
         <div className="auth__fields">
           {inactivity && (
             <Alert kind="info" title="Sesión cerrada por inactividad">
-              Han pasado más de 2 minutos sin actividad. Vuelve a entrar para seguir.
+              Han pasado más de {IDLE_MINUTES} minutos sin actividad. Vuelve a entrar para seguir.
             </Alert>
           )}
           {error && <Alert kind="error">{error}</Alert>}

@@ -74,6 +74,7 @@ export function buildReportData({ org, user, events, month }) {
       workedDecimal: msToDecimalHours(calc.workedMs),
       incomplete: calc.incomplete,
       review: calc.review,
+      autoClosed: calc.autoClosed,
       eventCount: calc.eventCount,
     });
   }
@@ -106,6 +107,9 @@ export function buildReportData({ org, user, events, month }) {
 /** Texto de la incidencia de una jornada (vacío si no hay nada que señalar). */
 function incidencia(d) {
   if (d.incomplete) return 'Jornada sin cerrar — pendiente de subsanación';
+  // Un cierre automático no lo ha registrado nadie: el informe tiene que decirlo
+  // en lugar de presentar la jornada como cerrada con normalidad.
+  if (d.autoClosed) return 'Salida estimada por el sistema — pendiente de confirmación';
   if (d.review) return 'Marcaje anómalo — revisar';
   return '';
 }
@@ -211,7 +215,13 @@ export function reportToPdfStream(data) {
     drawRow(['—', '—', '—', '—', 'Sin registros']);
   }
   for (const d of data.days) {
-    const hours = d.incomplete ? `${d.worked} (*)` : d.review ? `${d.worked} (**)` : d.worked;
+    const hours = d.incomplete
+      ? `${d.worked} (*)`
+      : d.autoClosed
+        ? `${d.worked} (***)`
+        : d.review
+          ? `${d.worked} (**)`
+          : d.worked;
     drawRow([d.date, d.entry, d.exit, d.breaks, hours]);
   }
 
@@ -223,13 +233,20 @@ export function reportToPdfStream(data) {
   // Notas al pie de la tabla: solo se imprimen las que apliquen a este informe.
   const anyIncomplete = data.days.some((d) => d.incomplete);
   const anyReview = data.days.some((d) => d.review);
+  const anyAuto = data.days.some((d) => d.autoClosed);
   const anyOvernight = data.days.some((d) => d.exit.includes('(+1)'));
-  if (anyIncomplete || anyReview || anyOvernight) {
+  if (anyIncomplete || anyReview || anyOvernight || anyAuto) {
     doc.moveDown(0.6);
     doc.fontSize(8).fillColor('#555');
     if (anyOvernight) doc.text('(+1)  La salida se produjo en el día siguiente al de la entrada (turno nocturno).');
     if (anyIncomplete) doc.text('(*)   Jornada sin marcaje de salida: pendiente de subsanación por la empresa.');
     if (anyReview) doc.text('(**)  Marcaje anómalo por su duración: requiere revisión.');
+    if (anyAuto) {
+      doc.text(
+        '(***) La salida no fue registrada por la persona: el sistema cerró la jornada al ' +
+        'alcanzar el límite configurado. Dato estimado, pendiente de confirmación o subsanación.'
+      );
+    }
     doc.fillColor('#000');
   }
 

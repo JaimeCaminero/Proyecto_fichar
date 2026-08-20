@@ -35,6 +35,7 @@ export default function PunchCard({
   today,
   serverNow,
   weeklyHours = 40,
+  shiftLimit = null,
   busy,
   onPunch,
   onManualEntry,
@@ -70,6 +71,17 @@ export default function PunchCard({
       : null;
 
   const remainingMs = Math.max(0, dailyTargetMs - workedTodayMs);
+
+  // Hora a la que el sistema cerraría la jornada si nadie ficha la salida. Se avisa
+  // antes de que pase: un cierre estimado obliga después a subsanar.
+  const autoCloseAt =
+    shiftLimit && state !== 'out' && lastEventDate && !staleOpenDay && today?.periods
+      ? new Date(
+          (today.periods.length
+            ? Math.min(...today.periods.map((p) => new Date(p.start).getTime()))
+            : lastEventDate.getTime()) + shiftLimit * 3600000
+        )
+      : null;
 
   return (
     <section className={`punchcard is-${mode}`} aria-label="Fichaje">
@@ -171,8 +183,19 @@ export default function PunchCard({
       )}
 
       <p className="punchcard__note">
-        Los marcajes se sellan con la hora del servidor (UTC), no con la de este equipo, y una vez
-        registrados no se pueden modificar ni borrar.
+        {autoCloseAt ? (
+          <>
+            Si no fichas la salida, el sistema cerrará la jornada a las{' '}
+            <strong>{formatTimeES(autoCloseAt)}</strong> ({shiftLimit} h de límite) y quedará
+            pendiente de confirmar. Los marcajes se sellan con la hora del servidor y no se pueden
+            modificar ni borrar.
+          </>
+        ) : (
+          <>
+            Los marcajes se sellan con la hora del servidor (UTC), no con la de este equipo, y una
+            vez registrados no se pueden modificar ni borrar.
+          </>
+        )}
       </p>
     </section>
   );

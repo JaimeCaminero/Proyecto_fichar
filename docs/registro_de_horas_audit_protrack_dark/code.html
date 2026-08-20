@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Timesheet - ProTrack</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+  tailwind.config = {
+    darkMode: "class",
+    theme: {
+      extend: {
+        "colors": {
+                "surface-container-highest": "#e8e0e5",
+                "on-surface": "#1e1b1e",
+                "on-tertiary": "#ffffff",
+                "error": "#ba1a1a",
+                "on-primary-fixed-variant": "#0029d2",
+                "secondary-container": "#b0baff",
+                "surface": "#fff7fb",
+                "surface-bright": "#fff7fb",
+                "border-subtle": "#E5E7EB",
+                "inverse-on-surface": "#f7eff3",
+                "background-alt": "#FAFAFA",
+                "primary": "#002ad9",
+                "inverse-primary": "#bbc3ff",
+                "surface-container": "#f4ecf0",
+                "surface-tint": "#2142fd",
+                "on-tertiary-fixed": "#002113",
+                "outline-variant": "#c4c5da",
+                "on-error": "#ffffff",
+                "tertiary-fixed": "#6ffbbe",
+                "secondary-fixed": "#dee0ff",
+                "surface-container-low": "#faf1f6",
+                "surface-container-lowest": "#ffffff",
+                "primary-fixed": "#dfe0ff",
+                "background": "#fff7fb",
+                "on-tertiary-container": "#68f5b8",
+                "on-primary-fixed": "#000d60",
+                "status-alert": "#FF7E67",
+                "on-error-container": "#93000a",
+                "outline": "#757688",
+                "on-primary-container": "#d7daff",
+                "error-container": "#ffdad6",
+                "tertiary-container": "#006f4b",
+                "surface-variant": "#e8e0e5",
+                "status-active": "#10B981",
+                "on-surface-variant": "#444657",
+                "secondary": "#505a98",
+                "surface-dim": "#e0d8dc",
+                "secondary-fixed-dim": "#bbc3ff",
+                "on-secondary": "#ffffff",
+                "on-primary": "#ffffff",
+                "on-secondary-fixed": "#081351",
+                "inverse-surface": "#332f33",
+                "on-secondary-fixed-variant": "#38427e",
+                "tertiary": "#005438",
+                "on-background": "#1e1b1e",
+                "surface-container-high": "#eee6ea",
+                "tertiary-fixed-dim": "#4edea3",
+                "primary-fixed-dim": "#bbc3ff",
+                "primary-container": "#2545ff",
+                "on-tertiary-fixed-variant": "#005236",
+                "on-secondary-container": "#3e4885"
+        },
+        "borderRadius": {
+                "DEFAULT": "0.25rem",
+                "lg": "0.5rem",
+                "xl": "0.75rem",
+                "full": "9999px"
+        },
+        "spacing": {
+                "container-max": "1280px",
+                "margin-desktop": "40px",
+                "margin-mobile": "16px",
+                "gutter": "24px",
+                "base": "8px"
+        },
+        "fontFamily": {
+                "headline-lg-mobile": [
+                        "Inter"
+                ],
+                "display-lg": [
+                        "Inter"
+                ],
+                "headline-md": [
+                        "Inter"
+                ],
+                "headline-lg": [
+                        "Inter"
+                ],
+                "body-md": [
+                        "Inter"
+                ],
+                "label-sm": [
+                        "Inter"
+                ],
+                "label-md": [
+                        "Inter"
+                ],
+                "body-lg": [
+                        "Inter"
+                ]
+        },
+        "fontSize": {
+                "headline-lg-mobile": [
+                        "24px",
+                        {
+                                "lineHeight": "32px",
+                                "fontWeight": "600"
+                        }
+                ],
+                "display-lg": [
+                        "48px",
+                        {
+                                "lineHeight": "56px",
+                                "letterSpacing": "-0.02em",
+                                "fontWeight": "700"
+                        }
+                ],
+                "headline-md": [
+                        "24px",
+                        {
+                                "lineHeight": "32px",
+                                "fontWeight": "600"
+                        }
+                ],
+                "headline-lg": [
+                        "32px",
+                        {
+                                "lineHeight": "40px",
+                                "letterSpacing": "-0.01em",
+                                "fontWeight": "600"
+                        }
+                ],
+                "body-md": [
+                        "16px",
+                        {
+                                "lineHeight": "24px",
+                                "fontWeight": "400"
+                        }
+                ],
+                "label-sm": [
+                        "12px",
+                        {
+                                "lineHeight": "16px",
+                                "letterSpacing": "0.05em",
+                                "fontWeight": "600"
+                        }
+                ],
+                "label-md": [
+                        "14px",
+                        {
+                                "lineHeight": "20px",
+                                "fontWeight": "500"
+                        }
+                ],
+                "body-lg": [
+                        "18px",
+                        {
+                                "lineHeight": "28px",
+                                "fontWeight": "400"
+                        }
+                ]
+        }
+},
+    },
+  }
+</script>
+<style>
+        body {
+            background-color: #121212; /* Dark Mode Background */
+        }
+    </style>
+</head>
+<body class="text-on-surface dark:text-neutral-100 antialiased bg-background-alt dark:bg-[#121212] h-screen flex overflow-hidden">
+<!-- SideNavBar -->
+<nav class="h-screen w-64 fixed left-0 top-0 backdrop-blur-xl bg-surface/80 dark:bg-neutral-900/90 shadow-[0px_4px_20px_rgba(12,23,84,0.05)] dark:shadow-none dark:border-r dark:border-neutral-800 z-40 hidden md:flex flex-col py-base">
+<div class="px-gutter pt-gutter pb-8">
+<h1 class="font-headline-md text-headline-md font-bold text-primary dark:text-inverse-primary">ProTrack</h1>
+<p class="font-label-sm text-label-sm text-on-surface-variant dark:text-neutral-400 mt-1">Enterprise Edition</p>
+</div>
+<div class="flex-1 overflow-y-auto px-base space-y-1">
+<a class="flex items-center space-x-3 px-4 py-3 rounded-lg text-on-surface-variant dark:text-neutral-300 hover:bg-surface-container-high dark:hover:bg-neutral-800 hover:text-primary dark:hover:text-inverse-primary transition-colors duration-200" href="#">
+<span class="material-symbols-outlined" data-icon="dashboard">dashboard</span>
+<span class="font-label-md text-label-md">Dashboard</span>
+</a>
+<a class="flex items-center space-x-3 px-4 py-3 rounded-lg text-primary dark:text-inverse-primary font-bold border-r-4 border-primary dark:border-inverse-primary bg-primary/5 dark:bg-inverse-primary/10 hover:bg-surface-container-high dark:hover:bg-neutral-800 transition-colors duration-200 scale-[0.98]" href="#">
+<span class="material-symbols-outlined" data-icon="calendar_month" style="font-variation-settings: 'FILL' 1;">calendar_month</span>
+<span class="font-label-md text-label-md">Timesheet</span>
+</a>
+<a class="flex items-center space-x-3 px-4 py-3 rounded-lg text-on-surface-variant dark:text-neutral-300 hover:bg-surface-container-high dark:hover:bg-neutral-800 hover:text-primary dark:hover:text-inverse-primary transition-colors duration-200" href="#">
+<span class="material-symbols-outlined" data-icon="group">group</span>
+<span class="font-label-md text-label-md">Team</span>
+</a>
+<a class="flex items-center space-x-3 px-4 py-3 rounded-lg text-on-surface-variant dark:text-neutral-300 hover:bg-surface-container-high dark:hover:bg-neutral-800 hover:text-primary dark:hover:text-inverse-primary transition-colors duration-200" href="#">
+<span class="material-symbols-outlined" data-icon="person">person</span>
+<span class="font-label-md text-label-md">Profile</span>
+</a>
+</div>
+<div class="p-4 mt-auto">
+<button class="w-full bg-surface-container dark:bg-neutral-800 border border-border-subtle dark:border-neutral-700 text-on-surface dark:text-neutral-100 font-label-md text-label-md py-2 rounded-lg hover:bg-surface-container-high dark:hover:bg-neutral-700 transition-colors">View Reports</button>
+</div>
+</nav>
+<!-- Main Content Area -->
+<div class="flex-1 flex flex-col md:ml-64 w-full h-screen overflow-hidden">
+<!-- TopNavBar -->
+<header class="docked full-width top-0 sticky z-50 backdrop-blur-xl bg-surface/80 dark:bg-neutral-900/90 border-b border-border-subtle dark:border-neutral-800 shadow-[0px_4px_20px_rgba(12,23,84,0.05)] dark:shadow-none flex justify-between items-center h-16 px-margin-mobile md:px-margin-desktop">
+<div class="flex items-center md:hidden">
+<h1 class="font-headline-md text-headline-md font-extrabold text-primary dark:text-inverse-primary">ProTrack</h1>
+</div>
+<div class="hidden md:flex items-center flex-1 max-w-md bg-surface-container dark:bg-neutral-800 rounded-full px-4 py-2 border border-border-subtle dark:border-neutral-700 focus-within:border-primary transition-colors">
+<span class="material-symbols-outlined text-on-surface-variant dark:text-neutral-400 mr-2" data-icon="search">search</span>
+<input class="bg-transparent border-none focus:ring-0 font-body-md text-body-md text-on-surface dark:text-neutral-100 w-full placeholder-on-surface-variant/70 dark:placeholder-neutral-500 p-0" placeholder="Search records..." type="text"/>
+</div>
+<div class="flex items-center space-x-4">
+<button class="text-on-surface-variant dark:text-neutral-400 hover:text-primary transition-colors relative p-2">
+<span class="material-symbols-outlined" data-icon="notifications">notifications</span>
+<span class="absolute top-1.5 right-1.5 w-2 h-2 bg-status-alert rounded-full"></span>
+</button>
+<div class="hidden md:flex space-x-2">
+<button class="h-11 px-6 bg-primary dark:bg-inverse-primary text-on-primary dark:text-neutral-900 font-label-md text-label-md rounded-lg shadow-sm hover:shadow-[0px_10px_30px_rgba(12,23,84,0.10)] transition-all">Clock In</button>
+<button class="h-11 px-6 bg-surface dark:bg-neutral-800 text-on-surface dark:text-neutral-100 border border-outline dark:border-neutral-600 font-label-md text-label-md rounded-lg hover:bg-surface-container dark:hover:bg-neutral-700 transition-colors">Clock Out</button>
+</div>
+<div class="h-8 w-8 rounded-full bg-primary-container flex items-center justify-center overflow-hidden border border-border-subtle dark:border-neutral-700">
+<img alt="User Profile" class="object-cover w-full h-full" data-alt="A professional headshot of a young woman smiling warmly, wearing a crisp white blouse. Soft, high-key studio lighting with a clean, light-grey backdrop. The overall aesthetic is clean, corporate, and modern, fitting seamlessly into a pristine light-mode digital interface." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBSvUras1u-TOjQ8huDsyoNOhEK0xc3LnTNa0Ag0IwzdeCtg5rNl9gnM75kgMbP7N-9xfdF53_sMhMb0ljOUVNm1lr3bnlPgwR_-ENGL_0ctuQSAzhhwp7DnLojTQklAPKdqT98A7pkuRMes_8BeRNKXx4TE275_kgR4DmEhqT96aHD3DjdBqrFpvMnH8H4LklW22K1C1KVIraTjHYULoFG6yhrnQdSWLWeOxqcl81BiZWz0TnM6jdt"/>
+</div>
+</div>
+</header>
+<!-- Page Canvas -->
+<main class="flex-1 overflow-y-auto p-margin-mobile md:p-margin-desktop bg-background-alt dark:bg-[#121212]">
+<div class="max-w-container-max mx-auto space-y-8 pb-12">
+<!-- Header & Actions -->
+<div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+<div>
+<h2 class="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg text-on-background dark:text-neutral-100">Timesheet</h2>
+<p class="font-body-md text-body-md text-on-surface-variant dark:text-neutral-400 mt-1">Review and manage your tracked hours for October 2023.</p>
+</div>
+<div class="flex items-center space-x-3 flex-wrap gap-y-2">
+<button class="flex items-center justify-center h-[42px] px-4 bg-primary/10 dark:bg-inverse-primary/20 text-primary dark:text-inverse-primary border border-primary/20 dark:border-inverse-primary/30 rounded-lg hover:bg-primary/20 dark:hover:bg-inverse-primary/30 transition-colors">
+<span class="material-symbols-outlined mr-2 text-[20px]">add_circle</span>
+<span class="font-label-md text-label-md">Request Manual Entry</span>
+</button>
+<div class="relative">
+<select class="appearance-none bg-surface dark:bg-neutral-800 border border-border-subtle dark:border-neutral-700 text-on-surface dark:text-neutral-100 font-label-md text-label-md py-2.5 pl-4 pr-10 rounded-lg focus:border-primary outline-none cursor-pointer">
+<option>October 2023</option>
+<option>September 2023</option>
+<option>August 2023</option>
+</select>
+<span class="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant dark:text-neutral-400 pointer-events-none text-[20px]">expand_more</span>
+</div>
+<button class="flex items-center justify-center h-[42px] px-4 bg-surface dark:bg-neutral-800 border border-border-subtle dark:border-neutral-700 rounded-lg text-on-surface dark:text-neutral-100 hover:bg-surface-container dark:hover:bg-neutral-700 transition-colors">
+<span class="material-symbols-outlined mr-2 text-[20px]">filter_list</span>
+<span class="font-label-md text-label-md">Filter</span>
+</button>
+<button class="flex items-center justify-center h-[42px] px-4 bg-surface dark:bg-neutral-800 border border-border-subtle dark:border-neutral-700 rounded-lg text-on-surface dark:text-neutral-100 hover:bg-surface-container dark:hover:bg-neutral-700 transition-colors">
+<span class="material-symbols-outlined mr-2 text-[20px]">sim_card_download</span>
+<span class="font-label-md text-label-md">Export for Inspection</span>
+</button>
+</div>
+</div>
+<!-- Summary Cards -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+<div class="bg-surface dark:bg-neutral-800 rounded-xl p-6 shadow-[0px_4px_20px_rgba(12,23,84,0.05)] dark:shadow-none border border-border-subtle/50 dark:border-neutral-700">
+<div class="flex justify-between items-start mb-4">
+<span class="font-label-sm text-label-sm text-on-surface-variant dark:text-neutral-400 uppercase tracking-wider">Total Hours</span>
+<span class="material-symbols-outlined text-primary dark:text-inverse-primary bg-primary-container/30 dark:bg-inverse-primary/20 p-1.5 rounded-md">schedule</span>
+</div>
+<div class="flex items-baseline space-x-2">
+<h3 class="font-display-lg text-display-lg text-on-surface dark:text-neutral-100">142.5</h3>
+<span class="font-body-md text-body-md text-on-surface-variant dark:text-neutral-400">/ 160h</span>
+</div>
+<div class="mt-4 h-1.5 w-full bg-surface-container-highest dark:bg-neutral-700 rounded-full overflow-hidden">
+<div class="h-full bg-primary dark:bg-inverse-primary rounded-full" style="width: 89%"></div>
+</div>
+</div>
+<div class="bg-surface dark:bg-neutral-800 rounded-xl p-6 shadow-[0px_4px_20px_rgba(12,23,84,0.05)] dark:shadow-none border border-border-subtle/50 dark:border-neutral-700">
+<div class="flex justify-between items-start mb-4">
+<span class="font-label-sm text-label-sm text-on-surface-variant dark:text-neutral-400 uppercase tracking-wider">Overtime</span>
+<span class="material-symbols-outlined text-status-alert bg-status-alert/10 p-1.5 rounded-md">bolt</span>
+</div>
+<div class="flex items-baseline space-x-2">
+<h3 class="font-display-lg text-display-lg text-on-surface dark:text-neutral-100">4.5</h3>
+<span class="font-body-md text-body-md text-on-surface-variant dark:text-neutral-400">hrs</span>
+</div>
+<p class="font-label-md text-label-md text-status-alert mt-4 flex items-center">
+<span class="material-symbols-outlined text-[16px] mr-1">trending_up</span> +2h from last month
+                        </p>
+</div>
+<div class="bg-surface dark:bg-neutral-800 rounded-xl p-6 shadow-[0px_4px_20px_rgba(12,23,84,0.05)] dark:shadow-none border border-border-subtle/50 dark:border-neutral-700 flex flex-col justify-between">
+<div class="flex justify-between items-start mb-2">
+<span class="font-label-sm text-label-sm text-on-surface-variant dark:text-neutral-400 uppercase tracking-wider">Status Overview</span>
+<span class="material-symbols-outlined text-tertiary dark:text-tertiary-fixed-dim bg-tertiary-container/20 dark:bg-tertiary-fixed-dim/20 p-1.5 rounded-md">task_alt</span>
+</div>
+<div class="space-y-3 mt-4">
+<div class="flex justify-between items-center">
+<div class="flex items-center">
+<div class="w-2 h-2 rounded-full bg-status-active mr-2"></div>
+<span class="font-body-md text-body-md text-on-surface dark:text-neutral-100">Approved</span>
+</div>
+<span class="font-label-md text-label-md text-on-surface-variant dark:text-neutral-400">18 days</span>
+</div>
+<div class="flex justify-between items-center">
+<div class="flex items-center">
+<div class="w-2 h-2 rounded-full bg-primary dark:bg-inverse-primary mr-2"></div>
+<span class="font-body-md text-body-md text-on-surface dark:text-neutral-100">Pending</span>
+</div>
+<span class="font-label-md text-label-md text-on-surface-variant dark:text-neutral-400">4 days</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Detailed Table -->
+<div class="bg-surface dark:bg-neutral-800 rounded-xl shadow-[0px_4px_20px_rgba(12,23,84,0.05)] dark:shadow-none border border-border-subtle dark:border-neutral-700 overflow-hidden">
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-container-lowest dark:bg-neutral-800 border-b border-border-subtle dark:border-neutral-700">
+<th class="py-4 px-6 font-label-sm text-label-sm text-on-surface-variant dark:text-neutral-400 uppercase tracking-wider whitespace-nowrap">Date</th>
+<th class="py-4 px-6 font-label-sm text-label-sm text-on-surface-variant dark:text-neutral-400 uppercase tracking-wider whitespace-nowrap">Clock In</th>
+<th class="py-4 px-6 font-label-sm text-label-sm text-on-surface-variant dark:text-neutral-400 uppercase tracking-wider whitespace-nowrap">Clock Out</th>
+<th class="py-4 px-6 font-label-sm text-label-sm text-on-surface-variant dark:text-neutral-400 uppercase tracking-wider whitespace-nowrap">Break Duration</th>
+<th class="py-4 px-6 font-label-sm text-label-sm text-on-surface-variant dark:text-neutral-400 uppercase tracking-wider whitespace-nowrap">Total</th>
+<th class="py-4 px-6 font-label-sm text-label-sm text-on-surface-variant dark:text-neutral-400 uppercase tracking-wider whitespace-nowrap">Status</th>
+<th class="py-4 px-6 font-label-sm text-label-sm text-on-surface-variant dark:text-neutral-400 uppercase tracking-wider text-right whitespace-nowrap">Actions</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-border-subtle dark:divide-neutral-700">
+<!-- Row 1 -->
+<tr class="hover:bg-surface-container-lowest dark:hover:bg-neutral-700 transition-colors group">
+<td class="py-4 px-6">
+<div class="font-label-md text-label-md text-on-surface dark:text-neutral-100">Oct 24, Tue</div>
+<div class="font-body-md text-[13px] text-on-surface-variant dark:text-neutral-400">Regular Shift</div>
+</td>
+<td class="py-4 px-6 font-body-md text-body-md text-on-surface dark:text-neutral-100">09:00 AM</td>
+<td class="py-4 px-6 font-body-md text-body-md text-on-surface dark:text-neutral-100">05:30 PM</td>
+<td class="py-4 px-6 font-body-md text-body-md text-on-surface-variant dark:text-neutral-400">1h 00m</td>
+<td class="py-4 px-6 font-label-md text-label-md text-on-surface dark:text-neutral-100">7h 30m</td>
+<td class="py-4 px-6 flex items-center space-x-2">
+<span class="inline-flex items-center px-2.5 py-1 rounded-full text-[12px] font-medium bg-primary/10 dark:bg-inverse-primary/20 text-primary dark:text-inverse-primary border border-primary/20 dark:border-inverse-primary/30">
+                                            Pending
+                                        </span>
+</td>
+<td class="py-4 px-6 text-right">
+<button class="text-on-surface-variant dark:text-neutral-400 hover:text-primary opacity-0 group-hover:opacity-100 transition-all p-1">
+<span class="material-symbols-outlined text-[20px]">edit</span>
+</button>
+</td>
+</tr>
+<!-- Row 2 -->
+<tr class="hover:bg-surface-container-lowest dark:hover:bg-neutral-700 transition-colors group">
+<td class="py-4 px-6">
+<div class="font-label-md text-label-md text-on-surface dark:text-neutral-100">Oct 23, Mon</div>
+<div class="font-body-md text-[13px] text-on-surface-variant dark:text-neutral-400">Regular Shift</div>
+</td>
+<td class="py-4 px-6 font-body-md text-body-md text-on-surface dark:text-neutral-100">08:45 AM</td>
+<td class="py-4 px-6 font-body-md text-body-md text-on-surface dark:text-neutral-100">06:00 PM</td>
+<td class="py-4 px-6 font-body-md text-body-md text-on-surface-variant dark:text-neutral-400">1h 00m</td>
+<td class="py-4 px-6 font-label-md text-label-md text-on-surface font-semibold text-primary dark:text-inverse-primary">8h 15m</td>
+<td class="py-4 px-6 flex items-center space-x-2">
+<span class="inline-flex items-center px-2.5 py-1 rounded-full text-[12px] font-medium bg-status-active/10 text-tertiary dark:text-tertiary-fixed-dim border border-status-active/20">
+                                            Approved
+                                        </span>
+<span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-surface-container-highest dark:bg-neutral-600 text-on-surface-variant dark:text-neutral-200">
+<span class="material-symbols-outlined text-[12px] mr-1">verified</span> Verified
+                                        </span>
+</td>
+<td class="py-4 px-6 text-right">
+<button class="text-on-surface-variant dark:text-neutral-400 hover:text-primary opacity-0 group-hover:opacity-100 transition-all p-1">
+<span class="material-symbols-outlined text-[20px]">edit</span>
+</button>
+</td>
+</tr>
+<!-- Row 3 -->
+<tr class="hover:bg-surface-container-lowest dark:hover:bg-neutral-700 transition-colors group">
+<td class="py-4 px-6">
+<div class="font-label-md text-label-md text-on-surface dark:text-neutral-100">Oct 20, Fri</div>
+<div class="font-body-md text-[13px] text-on-surface-variant dark:text-neutral-400">Half Day</div>
+</td>
+<td class="py-4 px-6 font-body-md text-body-md text-on-surface dark:text-neutral-100">09:00 AM</td>
+<td class="py-4 px-6 font-body-md text-body-md text-on-surface dark:text-neutral-100">01:00 PM</td>
+<td class="py-4 px-6 font-body-md text-body-md text-on-surface-variant dark:text-neutral-400">0h 00m</td>
+<td class="py-4 px-6 font-label-md text-label-md text-on-surface dark:text-neutral-100">4h 00m</td>
+<td class="py-4 px-6 flex items-center space-x-2">
+<span class="inline-flex items-center px-2.5 py-1 rounded-full text-[12px] font-medium bg-status-active/10 text-tertiary dark:text-tertiary-fixed-dim border border-status-active/20">
+                                            Approved
+                                        </span>
+<span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-surface-container-highest dark:bg-neutral-600 text-on-surface-variant dark:text-neutral-200">
+<span class="material-symbols-outlined text-[12px] mr-1">lock</span> Immutable
+                                        </span>
+</td>
+<td class="py-4 px-6 text-right">
+<button class="text-on-surface-variant dark:text-neutral-400 hover:text-primary opacity-0 group-hover:opacity-100 transition-all p-1">
+<span class="material-symbols-outlined text-[20px]">edit</span>
+</button>
+</td>
+</tr>
+<!-- Row 4 -->
+<tr class="hover:bg-surface-container-lowest dark:hover:bg-neutral-700 transition-colors group">
+<td class="py-4 px-6">
+<div class="font-label-md text-label-md text-on-surface dark:text-neutral-100">Oct 19, Thu</div>
+<div class="font-body-md text-[13px] text-on-surface-variant dark:text-neutral-400">Regular Shift</div>
+</td>
+<td class="py-4 px-6 font-body-md text-body-md text-on-surface dark:text-neutral-100">09:15 AM</td>
+<td class="py-4 px-6 font-body-md text-body-md text-on-surface dark:text-neutral-100">05:45 PM</td>
+<td class="py-4 px-6 font-body-md text-body-md text-on-surface-variant dark:text-neutral-400">1h 30m</td>
+<td class="py-4 px-6 font-label-md text-label-md text-on-surface dark:text-neutral-100">7h 00m</td>
+<td class="py-4 px-6 flex items-center space-x-2">
+<span class="inline-flex items-center px-2.5 py-1 rounded-full text-[12px] font-medium bg-status-active/10 text-tertiary dark:text-tertiary-fixed-dim border border-status-active/20">
+                                            Approved
+                                        </span>
+<span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-surface-container-highest dark:bg-neutral-600 text-on-surface-variant dark:text-neutral-200">
+<span class="material-symbols-outlined text-[12px] mr-1">verified</span> Verified
+                                        </span>
+</td>
+<td class="py-4 px-6 text-right">
+<button class="text-on-surface-variant dark:text-neutral-400 hover:text-primary opacity-0 group-hover:opacity-100 transition-all p-1">
+<span class="material-symbols-outlined text-[20px]">edit</span>
+</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Pagination (Simplified) -->
+<div class="px-6 py-4 border-t border-border-subtle dark:border-neutral-700 flex items-center justify-between bg-surface-container-lowest dark:bg-neutral-800">
+<span class="font-body-md text-[13px] text-on-surface-variant dark:text-neutral-400">Showing 1 to 4 of 22 entries</span>
+<div class="flex space-x-2">
+<button class="px-3 py-1 border border-border-subtle dark:border-neutral-700 rounded text-on-surface-variant dark:text-neutral-400 hover:bg-surface-container dark:hover:bg-neutral-700 transition-colors disabled:opacity-50" disabled="">&lt;</button>
+<button class="px-3 py-1 border border-primary dark:border-inverse-primary bg-primary/5 dark:bg-inverse-primary/10 text-primary dark:text-inverse-primary font-medium rounded">1</button>
+<button class="px-3 py-1 border border-border-subtle dark:border-neutral-700 rounded text-on-surface dark:text-neutral-100 hover:bg-surface-container dark:hover:bg-neutral-700 transition-colors">2</button>
+<button class="px-3 py-1 border border-border-subtle dark:border-neutral-700 rounded text-on-surface dark:text-neutral-100 hover:bg-surface-container dark:hover:bg-neutral-700 transition-colors">3</button>
+<button class="px-3 py-1 border border-border-subtle dark:border-neutral-700 rounded text-on-surface-variant dark:text-neutral-400 hover:bg-surface-container dark:hover:bg-neutral-700 transition-colors">&gt;</button>
+</div>
+</div>
+</div>
+</div>
+</main>
+</div>
+</body></html>

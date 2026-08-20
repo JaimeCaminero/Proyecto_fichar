@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+
+<html class="h-full dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Team Management - ProTrack</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "surface-container-highest": "#e8e0e5",
+                        "on-surface": "#1e1b1e",
+                        "on-tertiary": "#ffffff",
+                        "error": "#ba1a1a",
+                        "on-primary-fixed-variant": "#0029d2",
+                        "secondary-container": "#b0baff",
+                        "surface": "#fff7fb",
+                        "surface-bright": "#fff7fb",
+                        "border-subtle": "#E5E7EB",
+                        "inverse-on-surface": "#f7eff3",
+                        "background-alt": "#FAFAFA",
+                        "primary": "#002ad9",
+                        "inverse-primary": "#bbc3ff",
+                        "surface-container": "#f4ecf0",
+                        "surface-tint": "#2142fd",
+                        "on-tertiary-fixed": "#002113",
+                        "outline-variant": "#c4c5da",
+                        "on-error": "#ffffff",
+                        "tertiary-fixed": "#6ffbbe",
+                        "secondary-fixed": "#dee0ff",
+                        "surface-container-low": "#faf1f6",
+                        "surface-container-lowest": "#ffffff",
+                        "primary-fixed": "#dfe0ff",
+                        "background": "#fff7fb",
+                        "on-tertiary-container": "#68f5b8",
+                        "on-primary-fixed": "#000d60",
+                        "status-alert": "#FF7E67",
+                        "on-error-container": "#93000a",
+                        "outline": "#757688",
+                        "on-primary-container": "#d7daff",
+                        "error-container": "#ffdad6",
+                        "tertiary-container": "#006f4b",
+                        "surface-variant": "#e8e0e5",
+                        "status-active": "#10B981",
+                        "on-surface-variant": "#444657",
+                        "secondary": "#505a98",
+                        "surface-dim": "#e0d8dc",
+                        "secondary-fixed-dim": "#bbc3ff",
+                        "on-secondary": "#ffffff",
+                        "on-primary": "#ffffff",
+                        "on-secondary-fixed": "#081351",
+                        "inverse-surface": "#332f33",
+                        "on-secondary-fixed-variant": "#38427e",
+                        "tertiary": "#005438",
+                        "on-background": "#1e1b1e",
+                        "surface-container-high": "#eee6ea",
+                        "tertiary-fixed-dim": "#4edea3",
+                        "primary-fixed-dim": "#bbc3ff",
+                        "primary-container": "#2545ff",
+                        "on-tertiary-fixed-variant": "#005236",
+                        "on-secondary-container": "#3e4885"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "base": "8px",
+                        "margin-desktop": "40px",
+                        "container-max": "1280px",
+                        "margin-mobile": "16px",
+                        "gutter": "24px"
+                    },
+                    "fontFamily": {
+                        "headline-md": ["Inter"],
+                        "label-sm": ["Inter"],
+                        "headline-lg-mobile": ["Inter"],
+                        "body-lg": ["Inter"],
+                        "headline-lg": ["Inter"],
+                        "display-lg": ["Inter"],
+                        "body-md": ["Inter"],
+                        "label-md": ["Inter"]
+                    },
+                    "fontSize": {
+                        "headline-md": ["24px", { "lineHeight": "32px", "fontWeight": "600" }],
+                        "label-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "600" }],
+                        "headline-lg-mobile": ["24px", { "lineHeight": "32px", "fontWeight": "600" }],
+                        "body-lg": ["18px", { "lineHeight": "28px", "fontWeight": "400" }],
+                        "headline-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+                        "display-lg": ["48px", { "lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+                        "body-md": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+                        "label-md": ["14px", { "lineHeight": "20px", "fontWeight": "500" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .material-symbols-outlined.fill {
+            font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+    </style>
+</head>
+<body class="bg-background-alt dark:bg-inverse-surface text-on-background dark:text-inverse-on-surface min-h-screen flex font-body-md">
+<!-- SideNavBar (Desktop) -->
+<aside class="hidden md:flex flex-col h-screen w-64 fixed left-0 top-0 bg-surface/90 dark:bg-inverse-surface/90 backdrop-blur-xl bg-surface/80 dark:bg-inverse-surface/80 shadow-[0px_4px_20px_rgba(12,23,84,0.05)] z-40 py-base border-r border-border-subtle dark:border-surface-variant">
+<div class="px-6 py-4 mb-8">
+<h1 class="font-headline-md text-headline-md font-bold text-primary dark:text-inverse-primary">ProTrack</h1>
+<p class="font-label-sm text-label-sm text-on-surface-variant dark:text-surface-variant uppercase tracking-wider mt-1">Enterprise Edition</p>
+</div>
+<nav class="flex-1 px-4 space-y-2">
+<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant dark:text-surface-variant hover:text-primary dark:hover:text-inverse-primary hover:bg-surface-container-high dark:hover:bg-surface-variant transition-colors duration-200 font-label-md text-label-md" href="#">
+<span class="material-symbols-outlined" data-icon="dashboard">dashboard</span>
+                Dashboard
+            </a>
+<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant dark:text-surface-variant hover:text-primary dark:hover:text-inverse-primary hover:bg-surface-container-high dark:hover:bg-surface-variant transition-colors duration-200 font-label-md text-label-md" href="#">
+<span class="material-symbols-outlined" data-icon="calendar_month">calendar_month</span>
+                Timesheet
+            </a>
+<!-- Active State for Team -->
+<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-primary dark:text-inverse-primary font-bold border-r-4 border-primary dark:border-inverse-primary bg-primary/5 dark:bg-inverse-primary/10 hover:bg-primary/10 dark:hover:bg-inverse-primary/20 transition-colors duration-200 font-label-md text-label-md active:scale-[0.98] transition-transform" href="#">
+<span class="material-symbols-outlined fill" data-icon="group" data-weight="fill">group</span>
+                Team
+            </a>
+<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant dark:text-surface-variant hover:text-primary dark:hover:text-inverse-primary hover:bg-surface-container-high dark:hover:bg-surface-variant transition-colors duration-200 font-label-md text-label-md" href="#">
+<span class="material-symbols-outlined" data-icon="person">person</span>
+                Profile
+            </a>
+</nav>
+<div class="p-4 mt-auto">
+<button class="w-full py-3 px-4 bg-surface-container-high dark:bg-surface-variant text-primary dark:text-inverse-primary font-label-md text-label-md rounded-lg hover:bg-surface-variant dark:hover:bg-surface-container transition-colors border border-border-subtle dark:border-surface-variant flex items-center justify-center gap-2">
+<span class="material-symbols-outlined text-[18px]">bar_chart</span>
+                View Reports
+            </button>
+<div class="mt-6 flex items-center gap-3 px-2">
+<img alt="Employee Avatar" class="w-10 h-10 rounded-full object-cover border border-border-subtle dark:border-surface-variant" data-alt="A small, professional portrait photograph of an employee in a corporate setting, soft lighting, modern office background, high resolution, square crop for a UI avatar. The style is clean, corporate modern, and friendly." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBRMuIXsVy3a2t3cgs_QP-0ERbvGEMo1ACjeSlw_I69CCyyIDANZsT_E3TnE3suGcu1K15maEacJKcJIokSHk6kK4uvQuzS7t7CHrgZ1gh18VvZ8i6t9Nkobnc_BBpV_fvalFv74rIVYUBGDzV8D_z1D0ESawGhzempylhRKMfijcqCMDrJerMBQavHpcbjsDmc6tbRquGh2RRpYpRvu5qzZvf-MQmoAh5CicHBQmMYU0cedhgTnR7S"/>
+<div>
+<p class="font-label-md text-label-md font-semibold text-on-surface dark:text-inverse-on-surface">Sarah Manager</p>
+<p class="font-label-sm text-label-sm text-on-surface-variant dark:text-surface-variant">Admin</p>
+</div>
+</div>
+</div>
+</aside>
+<!-- Main Content Wrapper -->
+<div class="flex-1 flex flex-col md:ml-64 w-full">
+<!-- TopNavBar -->
+<header class="docked full-width top-0 sticky z-30 flex justify-between items-center h-16 px-margin-desktop bg-surface/90 dark:bg-inverse-surface/90 backdrop-blur-xl bg-surface/80 dark:bg-inverse-surface/80 border-b border-border-subtle dark:border-surface-variant shadow-[0px_4px_20px_rgba(12,23,84,0.05)]">
+<div class="flex items-center gap-4">
+<!-- Mobile Menu Button -->
+<button class="md:hidden p-2 text-on-surface-variant dark:text-surface-variant hover:text-primary dark:hover:text-inverse-primary transition-colors">
+<span class="material-symbols-outlined">menu</span>
+</button>
+<!-- Brand Mobile (Hidden Desktop as Sidebar has it) -->
+<h1 class="md:hidden font-headline-md text-headline-md font-extrabold text-primary dark:text-inverse-primary">ProTrack</h1>
+<!-- Search (Left) -->
+<div class="hidden md:flex relative items-center ml-4">
+<span class="material-symbols-outlined absolute left-3 text-on-surface-variant dark:text-surface-variant text-[20px]">search</span>
+<input class="pl-10 pr-4 py-2 w-64 rounded-full bg-surface-container-lowest dark:bg-surface-variant border border-border-subtle dark:border-outline focus:border-primary dark:focus:border-inverse-primary focus:ring-1 focus:ring-primary dark:focus:ring-inverse-primary text-body-md transition-all text-on-surface dark:text-inverse-on-surface placeholder-on-surface-variant dark:placeholder-surface-variant" placeholder="Search team members..." type="text"/>
+</div>
+</div>
+<div class="flex items-center gap-6">
+<button class="text-on-surface-variant dark:text-surface-variant hover:text-primary dark:hover:text-inverse-primary transition-colors relative">
+<span class="material-symbols-outlined" data-icon="notifications">notifications</span>
+<span class="absolute top-0 right-0 w-2 h-2 bg-status-alert rounded-full"></span>
+</button>
+<div class="h-6 w-px bg-border-subtle dark:bg-surface-variant hidden md:block"></div>
+<div class="hidden md:flex gap-3">
+<button class="h-[44px] px-4 rounded-lg font-label-md text-label-md bg-secondary text-on-secondary hover:bg-secondary-container hover:text-on-secondary-container transition-all flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px]">person_add</span>
+    Add Team Member
+</button>
+<button class="h-[44px] px-6 rounded-lg font-label-md text-label-md border border-border-subtle dark:border-surface-variant text-primary dark:text-inverse-primary hover:bg-surface-container-lowest dark:hover:bg-surface-variant transition-colors shadow-sm">Clock Out</button>
+<button class="h-[44px] px-6 rounded-lg font-label-md text-label-md bg-primary dark:bg-inverse-primary text-on-primary dark:text-on-primary-container hover:bg-primary-container dark:hover:bg-primary transition-all">Clock In</button>
+</div>
+<!-- Mobile Avatar -->
+<img alt="User Profile" class="md:hidden w-8 h-8 rounded-full object-cover border border-border-subtle dark:border-surface-variant" data-alt="A small, professional portrait photograph of an employee in a corporate setting, soft lighting, modern office background, high resolution, square crop for a UI avatar. The style is clean, corporate modern, and friendly." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBrW3b4tLawmeZXdhXDluOZeykrjbHASniG-vT6NrKByH3-yd9TJwArT6qkLB7zLxXbIcCzTUC0RwaVODZEnNgUsT-tbTf7v5kgrVh1lSDFHdEJtkC8--JIpg-xUTnl_5KI7--mtPn3efnQxN_o26hnC3ubMgv6yEJE3eprqusaMBlGJERtosK3fVSveVKzWpMmSEfFMWdhA10LAuDNWZl81E6ZxHiIqTXkdmRMbqgVbUxT1xlgbea_"/>
+</div>
+</header>
+<!-- Page Canvas -->
+<main class="flex-1 p-margin-mobile md:p-margin-desktop max-w-container-max mx-auto w-full">
+<!-- Page Header -->
+<div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+<div>
+<h2 class="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg text-on-background dark:text-inverse-on-surface mb-2">Team Overview</h2>
+<p class="font-body-md text-body-md text-on-surface-variant dark:text-surface-variant">Manage your team's presence and approve timesheets for the current pay period.</p>
+</div>
+<div class="flex gap-3">
+<button class="h-[44px] px-4 rounded-lg font-label-md text-label-md bg-surface-container-lowest dark:bg-surface-variant border border-border-subtle dark:border-surface-variant text-on-surface dark:text-inverse-on-surface flex items-center gap-2 hover:bg-surface-container dark:hover:bg-surface-container-high transition-colors">
+<span class="material-symbols-outlined text-[18px]">filter_list</span>
+                        Filter
+                    </button>
+<button class="h-[44px] px-4 rounded-lg font-label-md text-label-md bg-primary dark:bg-inverse-primary text-on-primary dark:text-on-primary-container flex items-center gap-2 hover:bg-primary-container dark:hover:bg-primary shadow-sm transition-all hover:shadow-[0px_10px_30px_rgba(12,23,84,0.10)] dark:hover:shadow-[0px_10px_30px_rgba(0,0,0,0.3)]">
+<span class="material-symbols-outlined text-[18px]">fact_check</span>
+                        Approve All (3)
+                    </button>
+</div>
+</div>
+<!-- Bento Grid Layout for Team Stats & List -->
+<div class="grid grid-cols-1 md:grid-cols-12 gap-gutter">
+<!-- Summary Widgets (Top Row) -->
+<div class="md:col-span-4 bg-surface-container-lowest dark:bg-[#252225] rounded-xl p-6 shadow-[0px_4px_20px_rgba(12,23,84,0.05)] border border-surface-variant dark:border-surface-variant hover:shadow-[0px_10px_30px_rgba(12,23,84,0.10)] dark:hover:shadow-[0px_10px_30px_rgba(0,0,0,0.2)] transition-shadow">
+<div class="flex justify-between items-start mb-4">
+<div class="p-3 bg-primary/10 dark:bg-inverse-primary/20 rounded-lg text-primary dark:text-inverse-primary">
+<span class="material-symbols-outlined">schedule</span>
+</div>
+<span class="bg-surface-container dark:bg-surface-variant rounded-full px-3 py-1 font-label-sm text-label-sm text-on-surface-variant dark:text-inverse-on-surface">This Week</span>
+</div>
+<p class="font-label-md text-label-md text-on-surface-variant dark:text-surface-variant mb-1">Total Team Hours</p>
+<div class="flex items-baseline gap-2">
+<h3 class="font-display-lg text-display-lg text-on-background dark:text-inverse-on-surface">342.5</h3>
+<span class="font-body-md text-body-md text-on-surface-variant dark:text-surface-variant">hrs</span>
+</div>
+</div>
+<div class="md:col-span-4 bg-surface-container-lowest dark:bg-[#252225] rounded-xl p-6 shadow-[0px_4px_20px_rgba(12,23,84,0.05)] border border-surface-variant dark:border-surface-variant hover:shadow-[0px_10px_30px_rgba(12,23,84,0.10)] dark:hover:shadow-[0px_10px_30px_rgba(0,0,0,0.2)] transition-shadow">
+<div class="flex justify-between items-start mb-4">
+<div class="p-3 bg-status-active/10 dark:bg-status-active/20 rounded-lg text-status-active">
+<span class="material-symbols-outlined">how_to_reg</span>
+</div>
+<span class="bg-surface-container dark:bg-surface-variant rounded-full px-3 py-1 font-label-sm text-label-sm text-on-surface-variant dark:text-inverse-on-surface">Currently</span>
+</div>
+<p class="font-label-md text-label-md text-on-surface-variant dark:text-surface-variant mb-1">Active Now</p>
+<div class="flex items-baseline gap-2">
+<h3 class="font-display-lg text-display-lg text-on-background dark:text-inverse-on-surface">8</h3>
+<span class="font-body-md text-body-md text-on-surface-variant dark:text-surface-variant">/ 12 online</span>
+</div>
+</div>
+<div class="md:col-span-4 bg-surface-container-lowest dark:bg-[#252225] rounded-xl p-6 shadow-[0px_4px_20px_rgba(12,23,84,0.05)] border border-surface-variant dark:border-surface-variant hover:shadow-[0px_10px_30px_rgba(12,23,84,0.10)] dark:hover:shadow-[0px_10px_30px_rgba(0,0,0,0.2)] transition-shadow">
+<div class="flex justify-between items-start mb-4">
+<div class="p-3 bg-status-alert/10 dark:bg-status-alert/20 rounded-lg text-status-alert">
+<span class="material-symbols-outlined">pending_actions</span>
+</div>
+<span class="bg-surface-container dark:bg-surface-variant rounded-full px-3 py-1 font-label-sm text-label-sm text-on-surface-variant dark:text-inverse-on-surface">Action Needed</span>
+</div>
+<p class="font-label-md text-label-md text-on-surface-variant dark:text-surface-variant mb-1">Pending Approvals</p>
+<div class="flex items-baseline gap-2">
+<h3 class="font-display-lg text-display-lg text-on-background dark:text-inverse-on-surface">3</h3>
+<span class="font-body-md text-body-md text-on-surface-variant dark:text-surface-variant">timesheets</span>
+</div>
+</div>
+<!-- Main Team List -->
+<div class="md:col-span-12 bg-surface-container-lowest dark:bg-[#252225] rounded-xl shadow-[0px_4px_20px_rgba(12,23,84,0.05)] border border-surface-variant dark:border-surface-variant overflow-hidden mt-4">
+<div class="p-6 border-b border-border-subtle dark:border-surface-variant bg-background-alt/50 dark:bg-inverse-surface/50">
+<h3 class="font-headline-md text-headline-md text-on-background dark:text-inverse-on-surface">Team Members</h3>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="border-b border-border-subtle dark:border-surface-variant bg-surface-bright dark:bg-inverse-surface">
+<th class="px-6 py-4 font-label-sm text-label-sm text-on-surface-variant dark:text-surface-variant uppercase tracking-wider">Employee</th>
+<th class="px-6 py-4 font-label-sm text-label-sm text-on-surface-variant dark:text-surface-variant uppercase tracking-wider">Status</th>
+<th class="px-6 py-4 font-label-sm text-label-sm text-on-surface-variant dark:text-surface-variant uppercase tracking-wider">Current Shift</th>
+<th class="px-6 py-4 font-label-sm text-label-sm text-on-surface-variant dark:text-surface-variant uppercase tracking-wider">Weekly Hours</th>
+<th class="px-6 py-4 font-label-sm text-label-sm text-on-surface-variant dark:text-surface-variant uppercase tracking-wider text-right">Action</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-border-subtle dark:divide-surface-variant">
+<!-- Row 1 (Active, Needs Approval) -->
+<tr class="hover:bg-surface-container-lowest/80 dark:hover:bg-surface-variant/30 transition-colors group">
+<td class="px-6 py-4">
+<div class="flex items-center gap-3">
+<div class="relative">
+<img class="w-10 h-10 rounded-full object-cover" data-alt="Professional headshot of a young male employee, corporate modern environment, bright lighting, clean background. High quality UI avatar image." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAzD2Eo6Tje9cCEwGr9yXG3QCLTou39l3jyp6dF6Bb3kMPaxYpK2kZtggtSEjiDcf2Uia0rDC9l_uggM5IioLifMmOmNjniY9xhJLKw5G_KGT065ZDc6TFwGEn9Is08LfvEn5tqiLp-0lIO0QKMOK4FYT2KWdu3ONjfRmLNgKU-cxBPim1ttWTic0XyhKiLTzzYJPCPOb5SR3s9OkTj2YVPFz_f2TqgiqdEyQdOtxU_6p_VB8rFAeK4"/>
+<div class="absolute bottom-0 right-0 w-3 h-3 bg-status-active border-2 border-white dark:border-inverse-surface rounded-full"></div>
+</div>
+<div>
+<p class="font-label-md text-label-md font-semibold text-on-surface dark:text-inverse-on-surface">Alex Johnson</p>
+<p class="font-label-sm text-label-sm text-on-surface-variant dark:text-surface-variant">Frontend Developer</p>
+</div>
+</div>
+</td>
+<td class="px-6 py-4">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-status-active/10 dark:bg-status-active/20 text-tertiary-container dark:text-tertiary-fixed font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-status-active"></span>
+                                            Clocked In
+                                        </span>
+</td>
+<td class="px-6 py-4 font-body-md text-body-md text-on-surface dark:text-inverse-on-surface">
+                                        09:00 AM - Present
+                                        <div class="text-on-surface-variant dark:text-surface-variant text-sm mt-0.5">3h 45m</div>
+</td>
+<td class="px-6 py-4 font-body-md text-body-md text-on-surface dark:text-inverse-on-surface">
+<div class="flex items-center gap-2">
+                                            38.5 / 40
+                                            <div class="w-16 h-1.5 bg-surface-variant dark:bg-surface-variant rounded-full overflow-hidden">
+<div class="h-full bg-primary dark:bg-inverse-primary w-[95%]"></div>
+</div>
+</div>
+</td>
+<td class="px-6 py-4 text-right">
+<div class="flex items-center justify-end gap-2">
+<button class="h-9 px-4 rounded-lg font-label-sm text-label-sm bg-primary dark:bg-inverse-primary text-on-primary dark:text-on-primary-container hover:bg-primary-container dark:hover:bg-primary transition-colors shadow-sm font-bold">
+                                            Review
+                                        </button>
+<button class="p-2 text-on-surface-variant dark:text-surface-variant hover:text-primary dark:hover:text-inverse-primary transition-colors rounded-lg hover:bg-surface-container dark:hover:bg-surface-variant" title="Edit">
+<span class="material-symbols-outlined text-[18px]">edit</span>
+</button>
+<button class="p-2 text-on-surface-variant dark:text-surface-variant hover:text-error dark:hover:text-error-container transition-colors rounded-lg hover:bg-error-container/50 dark:hover:bg-error/20" title="Remove">
+<span class="material-symbols-outlined text-[18px]">delete</span>
+</button>
+</div>
+</td>
+</tr>
+<!-- Row 2 (On Break) -->
+<tr class="hover:bg-surface-container-lowest/80 dark:hover:bg-surface-variant/30 transition-colors group">
+<td class="px-6 py-4">
+<div class="flex items-center gap-3">
+<div class="relative">
+<img class="w-10 h-10 rounded-full object-cover" data-alt="Professional headshot of a female designer, corporate modern environment, bright lighting, clean background. High quality UI avatar image." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAkCx7NBLYx5q-vOkfyINzGCg5AqEWUCUwlpaxp_hximHzP2KxxuPG6LSjBaWLB4eX4JeVkq4YCvWaIRFLY9vOtCRMdzss8-8SvD12Yz99lNuwAFQTATfZMrS7SiDKMdpOQOLzypLwmxoG_LZY87V6_PIyaadQ-ORAXAQRRJnP2PgNNzM53p1HgkDY69nSyDih5W11qlmGLXMXF7d0qnjefhCLBK3UHvS1TdtdPs1iWQ1Src86DXJyM"/>
+<div class="absolute bottom-0 right-0 w-3 h-3 bg-status-alert border-2 border-white dark:border-inverse-surface rounded-full"></div>
+</div>
+<div>
+<p class="font-label-md text-label-md font-semibold text-on-surface dark:text-inverse-on-surface">Maria Garcia</p>
+<p class="font-label-sm text-label-sm text-on-surface-variant dark:text-surface-variant">UX Designer</p>
+</div>
+</div>
+</td>
+<td class="px-6 py-4">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-status-alert/10 dark:bg-status-alert/20 text-[#C2410C] dark:text-[#ffb4a1] font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[14px]">local_cafe</span>
+                                            On Break
+                                        </span>
+</td>
+<td class="px-6 py-4 font-body-md text-body-md text-on-surface dark:text-inverse-on-surface">
+                                        Break started 12:30 PM
+                                        <div class="text-on-surface-variant dark:text-surface-variant text-sm mt-0.5">15m elapsed</div>
+</td>
+<td class="px-6 py-4 font-body-md text-body-md text-on-surface dark:text-inverse-on-surface">
+<div class="flex items-center gap-2">
+                                            42.0 / 40
+                                            <div class="w-16 h-1.5 bg-surface-variant dark:bg-surface-variant rounded-full overflow-hidden">
+<div class="h-full bg-status-alert w-full"></div>
+</div>
+</div>
+</td>
+<td class="px-6 py-4 text-right">
+<div class="flex items-center justify-end gap-2">
+<button class="h-9 px-4 rounded-lg font-label-sm text-label-sm bg-primary/10 dark:bg-inverse-primary/10 text-primary dark:text-inverse-primary hover:bg-primary/20 dark:hover:bg-inverse-primary/20 transition-colors border border-primary/20 dark:border-inverse-primary/20">
+                                            Review
+                                        </button>
+<button class="p-2 text-on-surface-variant dark:text-surface-variant hover:text-primary dark:hover:text-inverse-primary transition-colors rounded-lg hover:bg-surface-container dark:hover:bg-surface-variant" title="Edit">
+<span class="material-symbols-outlined text-[18px]">edit</span>
+</button>
+<button class="p-2 text-on-surface-variant dark:text-surface-variant hover:text-error dark:hover:text-error-container transition-colors rounded-lg hover:bg-error-container/50 dark:hover:bg-error/20" title="Remove">
+<span class="material-symbols-outlined text-[18px]">delete</span>
+</button>
+</div>
+</td>
+</tr>
+<!-- Row 3 (Offline, Approved) -->
+<tr class="hover:bg-surface-container-lowest/80 dark:hover:bg-surface-variant/30 transition-colors group opacity-80">
+<td class="px-6 py-4">
+<div class="flex items-center gap-3">
+<div class="relative">
+<img class="w-10 h-10 rounded-full object-cover grayscale-[30%]" data-alt="Professional headshot of a mature male project manager, corporate modern environment, bright lighting, clean background. High quality UI avatar image." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCyhRr4O7knpuVW8urZ1RuDIIAaWsmIY0LXKEXdR6TB0oDc_5PyMT15d-DiPUi-2QOgrKGwnTXmyBiqdEp1Rl7XIm3DZx1vPoAEEReUGKcSf5ySXox6wl1whMUAzbpmfZdIkDRb5uAL1Jq-fGk-0RBASaf-xHR2LM9uwnAyaUATPuZR1GGZmfOQ4rKuVTa90wR4DW6sOCzUwAGM9A9kps3lFZfK1zN0E3DRh5LX0rVMyWUMf7yfbymi"/>
+<div class="absolute bottom-0 right-0 w-3 h-3 bg-outline border-2 border-white dark:border-inverse-surface rounded-full"></div>
+</div>
+<div>
+<p class="font-label-md text-label-md font-semibold text-on-surface dark:text-inverse-on-surface">David Chen</p>
+<p class="font-label-sm text-label-sm text-on-surface-variant dark:text-surface-variant">Project Manager</p>
+</div>
+</div>
+</td>
+<td class="px-6 py-4">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-variant dark:bg-surface-variant/50 text-on-surface-variant dark:text-surface-variant font-label-sm text-label-sm">
+                                            Offline
+                                        </span>
+</td>
+<td class="px-6 py-4 font-body-md text-body-md text-on-surface-variant dark:text-surface-variant">
+                                        Last seen Yesterday, 5:00 PM
+                                    </td>
+<td class="px-6 py-4 font-body-md text-body-md text-on-surface dark:text-inverse-on-surface">
+<div class="flex items-center gap-2">
+                                            40.0 / 40
+                                            <div class="w-16 h-1.5 bg-surface-variant dark:bg-surface-variant rounded-full overflow-hidden">
+<div class="h-full bg-outline dark:bg-outline-variant w-full"></div>
+</div>
+</div>
+</td>
+<td class="px-6 py-4 text-right">
+<div class="flex items-center justify-end gap-2">
+<span class="inline-flex items-center gap-1 text-tertiary-container dark:text-tertiary-fixed font-label-sm text-label-sm mr-3">
+<span class="material-symbols-outlined text-[16px]">check_circle</span>
+                                            Approved
+                                        </span>
+<button class="p-2 text-on-surface-variant dark:text-surface-variant hover:text-primary dark:hover:text-inverse-primary transition-colors rounded-lg hover:bg-surface-container dark:hover:bg-surface-variant" title="Edit">
+<span class="material-symbols-outlined text-[18px]">edit</span>
+</button>
+<button class="p-2 text-on-surface-variant dark:text-surface-variant hover:text-error dark:hover:text-error-container transition-colors rounded-lg hover:bg-error-container/50 dark:hover:bg-error/20" title="Remove">
+<span class="material-symbols-outlined text-[18px]">delete</span>
+</button>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</main>
+</div>
+</body></html>

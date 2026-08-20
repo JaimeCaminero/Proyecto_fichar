@@ -121,6 +121,10 @@ export function computeDays(events, timeZone = 'Europe/Madrid') {
         periods: [],
         incomplete: false,
         review: false,
+        // Un cierre estimado por el sistema (source='auto') no es un fichaje: la
+        // jornada queda marcada para que el informe pueda decirlo en lugar de
+        // presentarla como una jornada normal.
+        autoClosed: false,
         eventCount: 0,
       });
     }
@@ -165,7 +169,9 @@ export function computeDays(events, timeZone = 'Europe/Madrid') {
     const t = toMs(ev.event_time);
     // Una jornada nueva fija el día de imputación; si ya hay una abierta, se mantiene.
     if (shiftDay === null) shiftDay = keyOf(t);
-    day(shiftDay).eventCount++;
+    const d = day(shiftDay);
+    d.eventCount++;
+    if (ev.source === 'auto') d.autoClosed = true;
 
     switch (ev.type) {
       case 'in':
@@ -209,6 +215,7 @@ export function computeDay(events, timeZone = 'Europe/Madrid') {
   let breakMs = 0;
   let incomplete = false;
   let review = false;
+  let autoClosed = false;
   const periods = [];
 
   for (const d of computeDays(events, timeZone).values()) {
@@ -216,11 +223,12 @@ export function computeDay(events, timeZone = 'Europe/Madrid') {
     breakMs += d.breakMs;
     incomplete = incomplete || d.incomplete;
     review = review || d.review;
+    autoClosed = autoClosed || d.autoClosed;
     periods.push(...d.periods);
   }
   periods.sort((a, b) => a.start - b.start);
 
-  return { workedMs, breakMs, periods, incomplete, review };
+  return { workedMs, breakMs, periods, incomplete, review, autoClosed };
 }
 
 /** Lista de días ordenada, opcionalmente limitada a un mes YYYY-MM. */

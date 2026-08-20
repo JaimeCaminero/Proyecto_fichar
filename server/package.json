@@ -15,7 +15,8 @@
     "purge": "node src/db/purge.js",
     "purge:apply": "node src/db/purge.js --apply",
     "test": "node --test \"tests/**/*.test.js\"",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "set-password": "node scripts/set-password.mjs"
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",

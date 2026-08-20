@@ -174,6 +174,53 @@ describe('computeDays — shifts crossing midnight', () => {
   });
 });
 
+describe('computeDays — cierre automático del sistema', () => {
+  // El origen del marcaje viaja en la fila, igual que lo devuelve la consulta.
+  const evs = (type, iso, source = 'web') => ({ type, event_time: iso, source });
+
+  it('marca la jornada cuando la salida la puso el sistema', () => {
+    const days = computeDays([
+      evs('in', '2026-08-17T06:00:00Z'),
+      evs('out', '2026-08-17T18:00:00Z', 'auto'),
+    ]);
+    const d = days.get('2026-08-17');
+    assert.equal(d.autoClosed, true);
+    assert.equal(d.workedMs, 12 * H);
+  });
+
+  it('no marca nada cuando la salida la fichó la persona', () => {
+    const days = computeDays([
+      evs('in', '2026-08-17T06:00:00Z'),
+      evs('out', '2026-08-17T14:00:00Z'),
+    ]);
+    assert.equal(days.get('2026-08-17').autoClosed, false);
+  });
+
+  it('atribuye la marca al día de la jornada, no al de la salida', () => {
+    // Turno de noche cerrado por el sistema ya en el día siguiente
+    const days = computeDays([
+      evs('in', '2026-08-17T20:00:00Z'),
+      evs('out', '2026-08-18T08:00:00Z', 'auto'),
+    ]);
+    assert.equal(days.get('2026-08-17').autoClosed, true);
+    assert.equal(days.has('2026-08-18'), false);
+  });
+
+  it('un cierre automático sobre un descanso abierto no inventa tiempo de trabajo', () => {
+    // Entra 08:00, se va a comer a las 12:00 y nadie cierra: el sistema pone la
+    // salida a las 20:00. Solo cuentan como trabajo las 4 h anteriores al descanso.
+    const days = computeDays([
+      evs('in', '2026-08-17T06:00:00Z'),
+      evs('pause_start', '2026-08-17T10:00:00Z'),
+      evs('out', '2026-08-17T18:00:00Z', 'auto'),
+    ]);
+    const d = days.get('2026-08-17');
+    assert.equal(d.workedMs, 4 * H);
+    assert.equal(d.breakMs, 8 * H);
+    assert.equal(d.autoClosed, true);
+  });
+});
+
 describe('dailyBreakdown', () => {
   it('sorts by date and filters by month', () => {
     const rows = dailyBreakdown(

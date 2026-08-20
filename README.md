@@ -5,7 +5,7 @@ Sistema de registro de jornada laboral conforme a la normativa española (Real D
 ## Características principales
 
 - **Cuentas individuales** por empleado (email + contraseña, bcrypt coste 12). Sin biometría (prohibida por la AEPD en el ámbito laboral).
-- **Cierre de sesión automático** tras 2 minutos de inactividad de ratón/teclado.
+- **Cierre de sesión automático** tras 10 minutos de inactividad de ratón, teclado o pantalla táctil (el plazo se define en `client/src/hooks/useIdleLogout.js`; los textos de la interfaz lo leen de ahí).
 - **Panel privado**: cada empleado solo ve sus propios fichajes, su saldo de horas y sus botones de acción, y puede **descargar su propio registro** en PDF/CSV (derecho de acceso del art. 34.9 ET).
 - **Servidor como única fuente de tiempo**: todos los marcajes usan timestamp UTC del backend; se ignora el reloj del cliente.
 - **Máquina de estados validada en backend**: Entrada → (Pausa → Fin pausa)* → Salida.

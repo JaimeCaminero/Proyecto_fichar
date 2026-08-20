@@ -104,6 +104,9 @@ export const IconInbox = (p) => (
 export const IconArrowLeft = (p) => (
   <Icon {...p}><path d="M19 12H5M10.5 6.5 5 12l5.5 5.5" /></Icon>
 );
+export const IconMenu = (p) => (
+  <Icon {...p}><path d="M4 7h16M4 12h16M4 17h16" /></Icon>
+);
 export const IconGauge = (p) => (
   <Icon {...p}>
     <path d="M4 17a8.5 8.5 0 1 1 16 0" /><path d="M12 17l4-5" /><circle cx="12" cy="17" r="1.4" />
