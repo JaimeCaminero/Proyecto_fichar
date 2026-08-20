@@ -11,11 +11,15 @@ import {
   IconKey,
   IconMail,
   IconRefresh,
+  IconTrash,
   IconUsers,
   IconX,
 } from '../../components/Icons.jsx';
 
-const CONTRACTS = ['Tiempo completo', 'Tiempo parcial', 'Indefinido', 'Temporal', 'Prácticas'];
+// El tiempo parcial NO va aquí: es ortogonal al tipo de contrato (un indefinido
+// puede ser a tiempo parcial) y determina el régimen de las horas que exceden la
+// jornada. Tiene su propio interruptor.
+const CONTRACTS = ['Indefinido', 'Temporal', 'Fijo discontinuo', 'Prácticas', 'Relevo', 'Otro'];
 const STATUS = {
   invited: { label: 'Invitado', cls: 'invited' },
   active: { label: 'Activo', cls: 'active' },
@@ -26,8 +30,10 @@ const emptyForm = {
   email: '',
   fullName: '',
   nifNie: '',
-  contractType: 'Tiempo completo',
+  contractType: 'Indefinido',
   weeklyHours: 40,
+  partTime: false,
+  complementaryPct: '',
 };
 
 export default function Employees() {
@@ -41,6 +47,8 @@ export default function Employees() {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [emailStatus, setEmailStatus] = useState(null);
+  const [deleting, setDeleting] = useState(null);
+  const [deleteReason, setDeleteReason] = useState('');
 
   const load = useCallback(async () => {
     if (!scope.ready) return;
@@ -89,7 +97,14 @@ export default function Employees() {
 
   async function onCreate(e) {
     e.preventDefault();
-    const payload = { ...form, weeklyHours: Number(form.weeklyHours) };
+    const payload = {
+      ...form,
+      weeklyHours: Number(form.weeklyHours),
+      partTime: Boolean(form.partTime),
+      complementaryPct: form.partTime && form.complementaryPct !== ''
+        ? Number(form.complementaryPct)
+        : '',
+    };
     if (scope.isSuper) payload.orgId = Number(scope.orgId);
     const r = await run(
       () => api('POST', '/api/users', payload),
@@ -98,9 +113,22 @@ export default function Employees() {
     if (r) setForm(emptyForm);
   }
 
+  async function onDelete(e) {
+    e.preventDefault();
+    const r = await run(
+      () => api('DELETE', `/api/users/${deleting.id}`, { reason: deleteReason }),
+      'Cuenta suprimida: credencial destruida, sesiones cerradas y correo liberado.'
+    );
+    if (r) {
+      setDeleting(null);
+      setDeleteReason('');
+    }
+  }
+
   async function onSaveEdit(e) {
     e.preventDefault();
     const { id, fullName, nifNie, contractType, weeklyHours, role, maxShiftHours } = editing;
+    const partTime = Boolean(editing.partTime);
     const r = await run(
       () => api('PUT', `/api/users/${id}`, {
         fullName,
@@ -110,6 +138,11 @@ export default function Employees() {
         role,
         // Vacío = vuelve al tope de la organización.
         maxShiftHours: maxShiftHours === '' || maxShiftHours === null ? '' : Number(maxShiftHours),
+        partTime,
+        complementaryPct:
+          partTime && editing.complementaryPct !== '' && editing.complementaryPct != null
+            ? Number(editing.complementaryPct)
+            : '',
       }),
       'Datos del empleado actualizados. El cambio queda en la auditoría.'
     );
@@ -218,6 +251,50 @@ export default function Employees() {
                         onChange={set('weeklyHours')}
                       />
                     </Field>
+                    {form.partTime && (
+                      <Field
+                        label="Tope de complementarias (%)"
+                        htmlFor="cpct"
+                        hint="Porcentaje de las horas ordinarias que el pacto escrito permite. El ET fija el 30%; el convenio puede llegar al 60%. Vacío = no hay pacto."
+                      >
+                        <input
+                          id="cpct"
+                          type="number"
+                          min="1"
+                          max="60"
+                          step="1"
+                          placeholder="Sin pacto"
+                          value={form.complementaryPct}
+                          onChange={set('complementaryPct')}
+                        />
+                      </Field>
+                    )}
+                  </div>
+
+                  <div className="switch-row" style={{ marginTop: '0.9rem' }}>
+                    <label className="switch">
+                      <input
+                        type="checkbox"
+                        checked={form.partTime}
+                        onChange={(e) =>
+                          setForm((f) => ({
+                            ...f,
+                            partTime: e.target.checked,
+                            complementaryPct: e.target.checked ? f.complementaryPct : '',
+                          }))
+                        }
+                      />
+                      <span className="switch__track" aria-hidden="true"><span className="switch__knob" /></span>
+                      <span className="switch__label">
+                        Contrato a tiempo parcial
+                        <span className="switch__hint">
+                          Cambia cómo se computan sus horas: a tiempo parcial no existen las
+                          extraordinarias, y lo que exceda de su jornada son horas complementarias
+                          (art. 12.4.c ET), con pacto escrito y tope propio. Su resumen mensual hay
+                          que entregárselo junto con el recibo de salarios.
+                        </span>
+                      </span>
+                    </label>
                   </div>
                   <div className="row row--end" style={{ marginTop: '1.1rem' }}>
                     <button className="btn" disabled={busy}>
@@ -277,6 +354,16 @@ export default function Employees() {
                           <td>
                             {u.contractType}
                             <div className="muted small">{u.weeklyHours} h/semana</div>
+                            {u.partTime && (
+                              <div style={{ marginTop: '0.25rem' }}>
+                                <span className="pill pill--invited">Tiempo parcial</span>
+                                <div className="muted small" style={{ marginTop: '0.15rem' }}>
+                                  {u.complementaryPct
+                                    ? `Complementarias hasta el ${u.complementaryPct}%`
+                                    : 'Sin pacto de complementarias'}
+                                </div>
+                              </div>
+                            )}
                           </td>
                           <td>
                             <span className={`pill pill--${STATUS[u.status].cls}`}>
@@ -326,6 +413,21 @@ export default function Employees() {
                                   Dar de baja
                                 </button>
                               )}
+                              {/* La supresión es irreversible, así que solo se
+                                  ofrece sobre quien ya está fuera: primero la
+                                  baja, después —si procede— borrar la cuenta. */}
+                              {(u.status === 'disabled' || u.status === 'invited') &&
+                                u.id !== user.id &&
+                                u.role !== 'superadmin' && (
+                                <button
+                                  className="btn btn--danger btn--sm"
+                                  disabled={busy}
+                                  onClick={() => { setDeleteReason(''); setDeleting(u); }}
+                                >
+                                  <IconTrash size={14} />
+                                  Suprimir
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -338,6 +440,54 @@ export default function Employees() {
           </>
         )}
       </div>
+
+      {deleting && (
+        <Modal title={`Suprimir la cuenta de ${deleting.fullName}`} onClose={() => setDeleting(null)}>
+          <form onSubmit={onDelete} noValidate>
+            <div className="card__body">
+              <Alert kind="error" title="Esto no se puede deshacer">
+                Se destruye su contraseña, se cierran sus sesiones, se invalidan las
+                invitaciones pendientes y su correo queda libre para volver a usarse.
+              </Alert>
+              <Alert kind="info" title="Sus fichajes no se borran, y no es un descuido">
+                El registro de jornada tiene que conservarse cuatro años y ser atribuible a
+                una persona identificada (art. 34.9 ET), así que su nombre y su NIF siguen
+                figurando en el histórico y en los informes de los meses que trabajó. Lo que
+                desaparece es el acceso, no la prueba. Si esta cuenta nunca llegó a fichar, no
+                hay nada que conservar y sus datos personales se eliminan también.
+              </Alert>
+              <div className="form-grid" style={{ marginTop: '1rem' }}>
+                <Field
+                  label="Motivo"
+                  required
+                  htmlFor="d-reason"
+                  full
+                  hint="Queda en la auditoría junto a quién lo hizo y cuándo."
+                >
+                  <input
+                    id="d-reason"
+                    required
+                    minLength={10}
+                    placeholder="Ej.: Solicitud de supresión de datos del interesado"
+                    value={deleteReason}
+                    onChange={(e) => setDeleteReason(e.target.value)}
+                  />
+                </Field>
+              </div>
+            </div>
+            <div className="card__foot row row--end">
+              <button type="button" className="btn btn--secondary" onClick={() => setDeleting(null)}>
+                Cancelar
+              </button>
+              <button className="btn btn--danger" disabled={busy || deleteReason.trim().length < 10}>
+                {busy && <span className="spinner" />}
+                <IconTrash size={16} />
+                Suprimir la cuenta
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
 
       {editing && (
         <Modal title={`Editar ${editing.fullName}`} onClose={() => setEditing(null)}>
@@ -401,6 +551,25 @@ export default function Employees() {
                   />
                 </Field>
                 <Field
+                  label="Tope de complementarias (%)"
+                  htmlFor="e-cpct"
+                  hint={editing.partTime
+                    ? 'Lo que permita el pacto escrito: 30% por el ET, hasta el 60% por convenio. Vacío = sin pacto.'
+                    : 'Solo aplica a contratos a tiempo parcial.'}
+                >
+                  <input
+                    id="e-cpct"
+                    type="number"
+                    min="1"
+                    max="60"
+                    step="1"
+                    placeholder="Sin pacto"
+                    disabled={!editing.partTime}
+                    value={editing.complementaryPct ?? ''}
+                    onChange={(e) => setEditing((s) => ({ ...s, complementaryPct: e.target.value }))}
+                  />
+                </Field>
+                <Field
                   label="Rol"
                   htmlFor="e-role"
                   hint={editing.id === user.id
@@ -417,6 +586,30 @@ export default function Employees() {
                     <option value="admin">Administrador</option>
                   </select>
                 </Field>
+              </div>
+
+              <div className="switch-row" style={{ marginTop: '1rem' }}>
+                <label className="switch">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(editing.partTime)}
+                    onChange={(e) =>
+                      setEditing((s) => ({
+                        ...s,
+                        partTime: e.target.checked,
+                        complementaryPct: e.target.checked ? s.complementaryPct : '',
+                      }))
+                    }
+                  />
+                  <span className="switch__track" aria-hidden="true"><span className="switch__knob" /></span>
+                  <span className="switch__label">
+                    Contrato a tiempo parcial
+                    <span className="switch__hint">
+                      Sus horas sobre la jornada pasan a computar como complementarias, no como
+                      extraordinarias, y su resumen mensual lleva la totalización del art. 12.4.c ET.
+                    </span>
+                  </span>
+                </label>
               </div>
             </div>
             <div className="card__foot row row--end">

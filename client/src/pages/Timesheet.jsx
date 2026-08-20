@@ -114,6 +114,10 @@ export default function Timesheet() {
   const balanceMs = summary?.balanceMs ?? 0;
   const incidents = days.filter((d) => d.incomplete || d.review || d.autoClosed);
   const pct = expectedMs > 0 ? Math.min(100, (workedMs / expectedMs) * 100) : 0;
+  // Tiempo parcial: el exceso sobre la jornada son complementarias, no
+  // extraordinarias (art. 12.4.c ET), y la ficha lo tiene que decir así.
+  const partTime = Boolean(summary?.partTime);
+  const comp = summary?.complementary ?? null;
 
   function download(format) {
     window.location.href = `/api/reports/mine?month=${month}&format=${format}`;
@@ -185,6 +189,81 @@ export default function Timesheet() {
             </div>
           </div>
 
+          {/* A tiempo parcial esto no son extraordinarias —no existen en ese
+              contrato— sino complementarias, con su propio pacto y su propio
+              tope. Llamarlas por su nombre importa: se retribuyen distinto. */}
+          {partTime ? (
+            <div className="stat">
+              <div className="stat__head">
+                <div>
+                  <span className="stat__label">Horas complementarias</span>
+                  <span className="stat__value">{summary?.complementary?.total ?? '—'}</span>
+                  <span className="stat__meta">
+                    {comp?.agreed
+                      ? `Art. 12.4.c ET · pacto hasta el ${comp.limitPct}% de tus ordinarias`
+                      : 'Art. 12.5 ET: requieren pacto escrito'}
+                  </span>
+                </div>
+                <span
+                  className={`stat__icon stat__icon--${
+                    comp?.exceeded || comp?.withoutAgreement ? 'warn' : 'ok'
+                  }`}
+                >
+                  <IconAlert size={20} />
+                </span>
+              </div>
+              {comp && comp.limit > 0 && (
+                <>
+                  <span className="meter">
+                    <span
+                      className={`meter__fill${comp.exceeded ? ' meter__fill--over' : ''}`}
+                      style={{ width: `${comp.pct}%` }}
+                    />
+                  </span>
+                  <div className="meter__scale">
+                    <span>{comp.used} h este mes</span>
+                    <span>tope {comp.limit} h</span>
+                  </div>
+                </>
+              )}
+            </div>
+          ) : (
+            <div className="stat">
+              <div className="stat__head">
+                <div>
+                  <span className="stat__label">Horas extraordinarias</span>
+                  <span className="stat__value">{summary?.overtime?.extra ?? '—'}</span>
+                  <span className="stat__meta">
+                    {summary?.overtime?.nonWorkingDayDecimal
+                      ? `Además ${summary.overtime.nonWorkingDay} en día no laborable`
+                      : 'Art. 35.5 ET: se totalizan cada mes'}
+                  </span>
+                </div>
+                <span
+                  className={`stat__icon stat__icon--${
+                    summary?.overtime?.extraDecimal > 0 ? 'warn' : 'ok'
+                  }`}
+                >
+                  <IconAlert size={20} />
+                </span>
+              </div>
+              {summary?.overtime?.yearlyCap && (
+                <>
+                  <span className="meter">
+                    <span
+                      className={`meter__fill${summary.overtime.yearlyCap.exceeded ? ' meter__fill--over' : ''}`}
+                      style={{ width: `${summary.overtime.yearlyCap.pct}%` }}
+                    />
+                  </span>
+                  <div className="meter__scale">
+                    <span>{summary.overtime.yearlyCap.used} h este año</span>
+                    <span>tope {summary.overtime.yearlyCap.cap} h</span>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
           <div className="stat">
             <div className="stat__head">
               <div>
@@ -199,7 +278,11 @@ export default function Timesheet() {
               </span>
             </div>
             <p className="stat__meta">
-              Compara con tu jornada de contrato. No descuenta festivos ni vacaciones.
+              {summary?.calendar
+                ? `${summary.calendar.workableDays} días laborables · ` +
+                  `${summary.calendar.holidayDays} festivos · ` +
+                  `${summary.calendar.absenceDays} de ausencia`
+                : 'Frente a tu jornada de contrato.'}
             </p>
           </div>
 
@@ -241,17 +324,18 @@ export default function Timesheet() {
                     <th>Salida</th>
                     <th>Descansos</th>
                     <th>Efectivas</th>
+                    <th>Extra</th>
                     <th>Estado</th>
                   </tr>
                 </thead>
                 <tbody>
                   {loading && (
                     <tr>
-                      <td colSpan={6}><span className="skeleton" style={{ maxWidth: 320 }} /></td>
+                      <td colSpan={7}><span className="skeleton" style={{ maxWidth: 320 }} /></td>
                     </tr>
                   )}
                   {!loading && days.length === 0 && (
-                    <EmptyRow colSpan={6} icon={IconClock} title="Sin jornadas este mes">
+                    <EmptyRow colSpan={7} icon={IconClock} title="Sin jornadas este mes">
                       Cuando registres tu primera entrada aparecerá aquí el detalle diario.
                     </EmptyRow>
                   )}
@@ -269,6 +353,27 @@ export default function Timesheet() {
                         <td className="time">{exit}</td>
                         <td className="time muted">{d.breakMs > 0 ? formatHM(d.breakMs) : '—'}</td>
                         <td className="time strong">{d.worked}</td>
+                        <td className="time">
+                          {d.complementaryMs > 0 ? (
+                            <span
+                              className="pill pill--invited"
+                              title="Horas complementarias: exceden tu jornada a tiempo parcial (art. 12.4.c ET)."
+                            >
+                              {formatHM(d.complementaryMs)}
+                            </span>
+                          ) : d.overtimeMs > 0 ? (
+                            <span className="pill pill--invited">{formatHM(d.overtimeMs)}</span>
+                          ) : d.nonWorkingMs > 0 ? (
+                            <span
+                              className="pill pill--web"
+                              title="Trabajo en día festivo, de descanso o de ausencia. Se totaliza aparte de las extraordinarias."
+                            >
+                              {formatHM(d.nonWorkingMs)} no laborable
+                            </span>
+                          ) : (
+                            <span className="muted">—</span>
+                          )}
+                        </td>
                         <td>
                           {d.incomplete ? (
                             <span className="pill pill--invited">Sin cerrar</span>

@@ -24,6 +24,7 @@ export default function Overview() {
   const scope = useOrgScope();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
+  const [hasAgreement, setHasAgreement] = useState(true);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
@@ -42,6 +43,15 @@ export default function Overview() {
 
   useEffect(() => { load(); }, [load]);
 
+  // El documento del art. 34.9 es lo primero que pide una inspección. Si falta, el
+  // aviso tiene que estar donde se entra cada día, no escondido en otra pantalla.
+  useEffect(() => {
+    if (!scope.ready) return;
+    api('GET', `/api/documents${scope.qs}`)
+      .then((r) => setHasAgreement(r.hasAgreement))
+      .catch(() => setHasAgreement(true));
+  }, [scope.ready, scope.qs]);
+
   // El estado en vivo caduca enseguida: se refresca solo cada minuto.
   useEffect(() => {
     const iv = setInterval(() => { load(); }, 60000);
@@ -51,6 +61,10 @@ export default function Overview() {
   const staff = data?.staff ?? [];
   const totals = data?.totals;
   const withIncidents = staff.filter((p) => p.incidentDays.length > 0);
+  // Horas complementarias hechas sin pacto escrito: es lo que más caro sale en una
+  // inspección de entre lo que esta pantalla puede detectar sola.
+  const sinPacto = staff.filter((p) => p.complementaryStatus?.withoutAgreement);
+  const sobreTope = staff.filter((p) => p.complementaryStatus?.exceeded);
   const maxMonthMs = Math.max(1, ...staff.map((p) => p.monthMs));
   const todayKey = madridDayKey(new Date());
 
@@ -106,11 +120,38 @@ export default function Overview() {
           </div>
         )}
 
+        {!hasAgreement && (
+          <Alert kind="warning" title="Falta el documento que organiza el registro (art. 34.9 ET)">
+            El artículo no se agota en registrar horas: exige que el registro «se organice y
+            documente» por convenio, acuerdo de empresa o decisión de la empresa previa consulta a
+            la representación legal.{' '}
+            <Link to="/admin/documents">Archívalo en Documentación</Link> para tenerlo cuando lo
+            pidan.
+          </Alert>
+        )}
+
         {withIncidents.length > 0 && (
           <Alert kind="warning" title="Hay jornadas que necesitan revisión">
             {withIncidents.map((p) => `${p.fullName} (${p.incidentDays.length})`).join(' · ')}.{' '}
             <Link to="/admin/journeys">Regístralas o subsánalas</Link> para que el registro quede
             completo antes de generar informes.
+          </Alert>
+        )}
+
+        {sinPacto.length > 0 && (
+          <Alert kind="warning" title="Horas complementarias sin pacto escrito">
+            {sinPacto.map((p) => `${p.fullName} (${p.complementary})`).join(' · ')}. En un contrato a
+            tiempo parcial las horas que exceden la jornada solo caben si hay un pacto específico y
+            por escrito (art. 12.5 ET). Registra el tope pactado en la ficha de cada persona, o
+            revisa esas jornadas.
+          </Alert>
+        )}
+
+        {sobreTope.length > 0 && (
+          <Alert kind="warning" title="Complementarias por encima del tope pactado">
+            {sobreTope
+              .map((p) => `${p.fullName} (${p.complementary} de ${p.complementaryStatus.limit} h)`)
+              .join(' · ')}.
           </Alert>
         )}
 
@@ -132,13 +173,14 @@ export default function Overview() {
                     <th>Estado</th>
                     <th>Desde</th>
                     <th>Hoy</th>
-                    <th style={{ width: '26%' }}>Mes</th>
+                    <th style={{ width: '22%' }}>Mes</th>
+                    <th>Extra</th>
                     <th>Incidencias</th>
                   </tr>
                 </thead>
                 <tbody>
                   {staff.length === 0 && !loading && (
-                    <EmptyRow colSpan={6} icon={IconUsers} title="Sin personas activas">
+                    <EmptyRow colSpan={7} icon={IconUsers} title="Sin personas activas">
                       Da de alta a tu equipo en la pantalla de Empleados.
                     </EmptyRow>
                   )}
@@ -171,6 +213,38 @@ export default function Overview() {
                             />
                           </span>
                         </div>
+                      </td>
+                      <td className="time">
+                        {p.partTime ? (
+                          p.complementaryDecimal > 0 ? (
+                            <span
+                              className={`pill pill--${
+                                p.complementaryStatus?.exceeded ||
+                                p.complementaryStatus?.withoutAgreement
+                                  ? 'danger'
+                                  : 'invited'
+                              }`}
+                              title={
+                                p.complementaryStatus?.withoutAgreement
+                                  ? 'Horas complementarias sin pacto escrito (art. 12.5 ET)'
+                                  : `Horas complementarias (tope ${p.complementaryStatus?.limit} h)`
+                              }
+                            >
+                              {p.complementary} compl.
+                            </span>
+                          ) : (
+                            <span className="muted small">parcial</span>
+                          )
+                        ) : p.overtimeDecimal > 0 ? (
+                          <span
+                            className="pill pill--invited"
+                            title="Horas extraordinarias del mes (art. 35.5 ET)"
+                          >
+                            {p.overtime}
+                          </span>
+                        ) : (
+                          <span className="muted small">—</span>
+                        )}
                       </td>
                       <td>
                         {p.incidentDays.length === 0 ? (

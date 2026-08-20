@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { query, withTransaction } from '../db/pool.js';
-import { requireAuth, requireRole } from '../middleware/auth.js';
+import { requireAuth, requireRole, requireStaffRead } from '../middleware/auth.js';
 import { validate, emailSchema, nifNieSchema } from '../middleware/validate.js';
 import { generateToken, sha256 } from '../utils/crypto.js';
 import { sendInviteEmail, sendPasswordResetEmail, verifySmtp } from '../services/email.js';
@@ -12,7 +12,7 @@ import { config } from '../config.js';
 
 export const usersRouter = Router();
 
-usersRouter.use(requireAuth, requireRole('admin', 'superadmin'));
+usersRouter.use(requireAuth);
 
 /** El admin solo opera sobre su organización; el superadmin debe indicar orgId. */
 function resolveOrgId(req, provided) {
@@ -26,6 +26,15 @@ const employeeSchema = z.object({
   nifNie: nifNieSchema,
   contractType: z.string().trim().min(2).max(100).default('Tiempo completo'),
   weeklyHours: z.coerce.number().min(1).max(60).default(40),
+  // Contrato a tiempo parcial: cambia la naturaleza de las horas que exceden la
+  // jornada (complementarias, no extraordinarias) y obliga a entregar el resumen
+  // mensual del art. 12.4.c ET.
+  partTime: z.boolean().optional().default(false),
+  // Tope pactado de complementarias, en % de las ordinarias. Vacío = sin pacto.
+  complementaryPct: z
+    .union([z.coerce.number().min(1).max(60), z.literal('')])
+    .optional()
+    .nullable(),
   // Tope de seguridad de un tramo abierto para ESTA persona. Vacío = el de su
   // organización. No es su jornada contratada: eso es `weeklyHours`.
   maxShiftHours: z.union([z.coerce.number().min(1).max(24), z.literal('')]).optional().nullable(),
@@ -43,15 +52,18 @@ async function createInvite(client, userId) {
 }
 
 // ---------- Listar usuarios de la organización ----------
-usersRouter.get('/', async (req, res, next) => {
+// De LECTURA también para la representación legal de los trabajadores: necesita la
+// plantilla para poder revisar el registro (art. 34.9 ET). Todo lo que viene
+// después de esta ruta queda tras el `requireRole` de administración.
+usersRouter.get('/', requireStaffRead, async (req, res, next) => {
   try {
     const orgId = resolveOrgId(req, req.query.orgId ? Number(req.query.orgId) : null);
     if (!orgId) return res.status(400).json({ error: 'Falta orgId' });
 
     const { rows } = await query(
       `SELECT id, email, full_name, nif_nie, contract_type, weekly_hours, role, status,
-              max_shift_hours, created_at
-       FROM users WHERE org_id = $1 ORDER BY created_at DESC`,
+              max_shift_hours, part_time, complementary_pct, created_at
+       FROM users WHERE org_id = $1 AND status <> 'deleted' ORDER BY created_at DESC`,
       [orgId]
     );
     res.json({
@@ -67,6 +79,8 @@ usersRouter.get('/', async (req, res, next) => {
         contractType: r.contract_type,
         weeklyHours: Number(r.weekly_hours),
         maxShiftHours: r.max_shift_hours === null ? null : Number(r.max_shift_hours),
+        partTime: r.part_time,
+        complementaryPct: r.complementary_pct === null ? null : Number(r.complementary_pct),
         role: r.role,
         status: r.status,
         createdAt: r.created_at,
@@ -77,10 +91,17 @@ usersRouter.get('/', async (req, res, next) => {
   }
 });
 
+// A partir de aquí, solo la administración: altas, bajas, edición y contraseñas.
+usersRouter.use(requireRole('admin', 'superadmin'));
+
 // ---------- Alta de empleado (con invitación por email) ----------
 usersRouter.post('/', validate(employeeSchema), async (req, res, next) => {
   try {
-    const { email, fullName, nifNie, contractType, weeklyHours } = req.body;
+    const { email, fullName, nifNie, contractType, weeklyHours, partTime } = req.body;
+    const complementaryPct =
+      partTime && req.body.complementaryPct !== '' && req.body.complementaryPct != null
+        ? Number(req.body.complementaryPct)
+        : null;
     const orgId = resolveOrgId(req, req.body.orgId);
     if (!orgId) return res.status(400).json({ error: 'Falta orgId' });
 
@@ -97,9 +118,10 @@ usersRouter.post('/', validate(employeeSchema), async (req, res, next) => {
       }
 
       const userRes = await client.query(
-        `INSERT INTO users (org_id, email, full_name, nif_nie, contract_type, weekly_hours, role, status)
-         VALUES ($1, $2, $3, $4, $5, $6, 'employee', 'invited') RETURNING id`,
-        [orgId, email, fullName, nifNie, contractType, weeklyHours]
+        `INSERT INTO users (org_id, email, full_name, nif_nie, contract_type, weekly_hours,
+                            part_time, complementary_pct, role, status)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'employee', 'invited') RETURNING id`,
+        [orgId, email, fullName, nifNie, contractType, weeklyHours, partTime, complementaryPct]
       );
       const uid = userRes.rows[0].id;
       const url = await createInvite(client, uid);
@@ -111,7 +133,10 @@ usersRouter.post('/', validate(employeeSchema), async (req, res, next) => {
         action: 'user_create',
         entity: 'user',
         entityId: uid,
-        newValue: { email, fullName, nifNie, contractType, weeklyHours, role: 'employee' },
+        newValue: {
+          email, fullName, nifNie, contractType, weeklyHours,
+          partTime, complementaryPct, role: 'employee',
+        },
         reason: 'Alta de empleado',
       });
 
@@ -181,13 +206,24 @@ usersRouter.put('/:id', validate(updateSchema), async (req, res, next) => {
             : req.body.maxShiftHours === '' || req.body.maxShiftHours === null
               ? null
               : req.body.maxShiftHours,
+        part_time: req.body.partTime ?? target.part_time,
       };
+      // El pacto de complementarias solo existe a tiempo parcial: si el contrato
+      // pasa a jornada completa, el tope pactado deja de tener sentido y se borra.
+      fields.complementary_pct = !fields.part_time
+        ? null
+        : req.body.complementaryPct === undefined
+          ? target.complementary_pct
+          : req.body.complementaryPct === '' || req.body.complementaryPct === null
+            ? null
+            : req.body.complementaryPct;
+
       await client.query(
         `UPDATE users SET full_name=$1, nif_nie=$2, contract_type=$3, weekly_hours=$4, role=$5,
-                          max_shift_hours=$6, updated_at=NOW()
-         WHERE id=$7`,
+                          max_shift_hours=$6, part_time=$7, complementary_pct=$8, updated_at=NOW()
+         WHERE id=$9`,
         [fields.full_name, fields.nif_nie, fields.contract_type, fields.weekly_hours, fields.role,
-         fields.max_shift_hours, targetId]
+         fields.max_shift_hours, fields.part_time, fields.complementary_pct, targetId]
       );
 
       await audit(client, {
@@ -204,6 +240,9 @@ usersRouter.put('/:id', validate(updateSchema), async (req, res, next) => {
           weeklyHours: Number(target.weekly_hours),
           maxShiftHours: target.max_shift_hours === null ? null : Number(target.max_shift_hours),
           role: target.role,
+          partTime: target.part_time,
+          complementaryPct:
+            target.complementary_pct === null ? null : Number(target.complementary_pct),
         },
         newValue: {
           fullName: fields.full_name,
@@ -212,6 +251,9 @@ usersRouter.put('/:id', validate(updateSchema), async (req, res, next) => {
           weeklyHours: Number(fields.weekly_hours),
           maxShiftHours: fields.max_shift_hours === null ? null : Number(fields.max_shift_hours),
           role: fields.role,
+          partTime: fields.part_time,
+          complementaryPct:
+            fields.complementary_pct === null ? null : Number(fields.complementary_pct),
         },
         reason: 'Actualización de datos del empleado',
       });
@@ -449,6 +491,160 @@ usersRouter.post('/:id/resend-invite', async (req, res, next) => {
 usersRouter.get('/email-status', async (req, res, next) => {
   try {
     res.json(await verifySmtp());
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------- Suprimir una cuenta ----------
+// Irreversible, y deliberadamente distinta de la baja.
+//
+// «Eliminar» no puede significar DELETE: audit_logs referencia a users con
+// ON DELETE RESTRICT y ese rastro es precisamente lo que no debe poder borrarse
+// —toda cuenta nace con un asiento de auditoría, así que ninguna es físicamente
+// borrable, y está bien que sea así—.
+//
+// Lo que sí se hace, y es lo que la persona puede exigir: se destruye la
+// credencial, se revocan las sesiones, se invalidan las invitaciones pendientes y
+// se libera el correo para poder reutilizarlo. El nombre y el NIF se conservan
+// mientras exista registro de jornada dentro del plazo legal, porque el art. 34.9
+// exige que ese registro sea atribuible a una persona identificada. Si la cuenta
+// nunca fichó no hay nada que preservar, y los datos personales se van también.
+const deleteUserSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(10, 'Explica el motivo de la supresión (mínimo 10 caracteres)')
+    .max(500),
+});
+
+usersRouter.delete('/:id', validate(deleteUserSchema), async (req, res, next) => {
+  try {
+    const targetId = Number(req.params.id);
+    if (!Number.isInteger(targetId)) return res.status(400).json({ error: 'ID no válido' });
+    if (targetId === req.currentUser.id) {
+      return res.status(400).json({ error: 'No puedes suprimir tu propia cuenta' });
+    }
+
+    const result = await withTransaction(async (client) => {
+      const { rows } = await client.query(
+        `SELECT id, org_id, email, full_name, role, status
+           FROM users WHERE id = $1 FOR UPDATE`,
+        [targetId]
+      );
+      const target = rows[0];
+      if (!target) return { error: 404, message: 'Usuario no encontrado' };
+
+      if (req.currentUser.role === 'admin' && target.org_id !== req.currentUser.org_id) {
+        return { error: 403, message: 'No puedes suprimir usuarios de otra organización' };
+      }
+      if (target.role === 'superadmin') {
+        return { error: 403, message: 'La cuenta de plataforma no se suprime desde aquí' };
+      }
+      if (target.status === 'deleted') {
+        return { error: 400, message: 'Esa cuenta ya está suprimida' };
+      }
+      // Primero la baja, después la supresión. Que una persona en activo pueda
+      // perder el acceso de forma irreversible con un solo clic no compensa
+      // ninguna comodidad; y si sigue trabajando, su registro está vivo.
+      if (target.status === 'active') {
+        return {
+          error: 409,
+          message:
+            'Da de baja la cuenta antes de suprimirla. La supresión es irreversible y no ' +
+            'debe poder aplicarse a alguien que sigue fichando.',
+        };
+      }
+
+      // Dejar una organización sin ningún administrador la vuelve ingestionable:
+      // nadie podría subsanar un fichaje ni emitir el informe de Inspección.
+      if (target.role === 'admin') {
+        const { rows: admins } = await client.query(
+          `SELECT COUNT(*)::int AS n FROM users
+            WHERE org_id = $1 AND role = 'admin' AND status IN ('invited', 'active')
+              AND id <> $2`,
+          [target.org_id, targetId]
+        );
+        if (admins[0].n === 0) {
+          return {
+            error: 409,
+            message:
+              'Es la única administración de esa organización. Nombra a otra persona ' +
+              'administradora antes de suprimir esta cuenta.',
+          };
+        }
+      }
+
+      // ¿Tiene registro de jornada? De eso depende cuántos datos pueden irse.
+      const { rows: ev } = await client.query(
+        'SELECT COUNT(*)::int AS n FROM clock_events WHERE user_id = $1',
+        [targetId]
+      );
+      const hasRecords = ev[0].n > 0;
+
+      // Correo liberado con un dominio reservado por la RFC 2606: ninguna
+      // dirección .invalid puede existir, así que nada se enviará ahí por error.
+      const tombstone = `suprimida+${targetId}@cuenta.invalid`;
+
+      if (hasRecords) {
+        await client.query(
+          `UPDATE users
+              SET status = 'deleted', deleted_at = NOW(), deleted_email = email,
+                  email = $2, password_hash = NULL, updated_at = NOW()
+            WHERE id = $1`,
+          [targetId, tombstone]
+        );
+      } else {
+        await client.query(
+          `UPDATE users
+              SET status = 'deleted', deleted_at = NOW(), deleted_email = NULL,
+                  email = $2, password_hash = NULL,
+                  full_name = 'Cuenta suprimida', nif_nie = '', updated_at = NOW()
+            WHERE id = $1`,
+          [targetId, tombstone]
+        );
+      }
+
+      // Invitaciones y enlaces de restablecimiento pendientes: si quedaran vivos,
+      // la cuenta podría resucitar desde un correo antiguo.
+      await client.query('DELETE FROM invite_tokens WHERE user_id = $1', [targetId]);
+      await client.query('DELETE FROM password_resets WHERE user_id = $1', [targetId]);
+      const { rowCount } = await client.query(
+        `DELETE FROM "session" WHERE (sess->>'userId')::bigint = $1`,
+        [targetId]
+      );
+
+      await audit(client, {
+        orgId: target.org_id,
+        actorUserId: req.currentUser.id,
+        targetUserId: targetId,
+        action: 'user_delete',
+        entity: 'user',
+        entityId: targetId,
+        oldValue: {
+          email: target.email,
+          fullName: target.full_name,
+          role: target.role,
+          status: target.status,
+        },
+        newValue: {
+          status: 'deleted',
+          recordsKept: hasRecords,
+          personalDataErased: !hasRecords,
+          sessionsRevoked: rowCount,
+        },
+        reason: req.body.reason,
+      });
+
+      return {
+        recordsKept: hasRecords,
+        personalDataErased: !hasRecords,
+        sessionsRevoked: rowCount,
+      };
+    });
+
+    if (result.error) return res.status(result.error).json({ error: result.message });
+    res.json({ ok: true, ...result });
   } catch (err) {
     next(err);
   }

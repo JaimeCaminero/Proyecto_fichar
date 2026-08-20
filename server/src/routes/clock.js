@@ -10,6 +10,9 @@ import {
 } from '../services/clockState.js';
 import { dailyBreakdown, msToHoursMinutes, msToDecimalHours } from '../services/timeCalc.js';
 import { insertJourney } from '../services/journey.js';
+import { expectedForMonth } from '../services/workCalendar.js';
+import { classifyOvertime, complementaryStatus, yearlyCapStatus } from '../services/overtime.js';
+import { loadAbsencesForMonth, overtimeForYear } from '../services/hoursReport.js';
 
 export const clockRouter = Router();
 
@@ -201,6 +204,39 @@ clockRouter.get('/summary', validate(historySchema, 'query'), async (req, res, n
       [req.currentUser.id, `${month}-01`]
     );
 
+    // Calendario laboral de la persona: sin saber qué días le tocaba trabajar, la
+    // jornada prevista y por tanto las horas extraordinarias serían inventadas.
+    const orgRow = await query(
+      'SELECT workdays_per_week, overtime_yearly_cap FROM organizations WHERE id = $1',
+      [req.currentUser.org_id]
+    );
+    const workdaysPerWeek = orgRow.rows[0]?.workdays_per_week ?? 5;
+
+    const { rows: holidayRows } = await query(
+      `SELECT to_char(day, 'YYYY-MM-DD') AS day FROM holidays
+        WHERE org_id = $1 AND to_char(day, 'YYYY-MM') = $2`,
+      [req.currentUser.org_id, month]
+    );
+    const holidays = new Set(holidayRows.map((h) => h.day));
+
+    // Una sola implementación del rango del mes: construir el último día a mano
+    // («2026-02-31») no es una fecha y tumba la consulta entera.
+    const absences = await loadAbsencesForMonth(req.currentUser.id, month);
+
+    // En el mes en curso solo cuenta lo transcurrido: si no, el saldo aparece en
+    // negativo el día 1 de cada mes.
+    const todayKey = new Date().toLocaleDateString('en-CA');
+    const isCurrentMonth = todayKey.startsWith(month);
+
+    const calendar = expectedForMonth({
+      month,
+      weeklyHours: req.currentUser.weekly_hours,
+      holidays,
+      absenceDays: absences,
+      workdaysPerWeek,
+      until: isCurrentMonth ? todayKey : null,
+    });
+
     let workedMs = 0;
     let breakMs = 0;
     const daily = [];
@@ -226,19 +262,41 @@ clockRouter.get('/summary', validate(historySchema, 'query'), async (req, res, n
       });
     }
 
-    // Jornada teórica: weekly_hours / 5 días * días laborables del mes transcurridos
-    const weeklyHours = Number(req.currentUser.weekly_hours);
-    const dailyTargetMs = (weeklyHours / 5) * 3600000;
-    const [y, m] = month.split('-').map(Number);
-    const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
-    const isCurrentMonth = y === now.getUTCFullYear() && m === now.getUTCMonth() + 1;
-    const lastDay = isCurrentMonth ? now.getUTCDate() : daysInMonth;
-    let workdays = 0;
-    for (let d = 1; d <= lastDay; d++) {
-      const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
-      if (dow !== 0 && dow !== 6) workdays++;
-    }
-    const targetMs = workdays * dailyTargetMs;
+    // Clasificación de horas ordinarias, extraordinarias y trabajo en día no
+    // laborable (art. 35.5 ET).
+    // Tiempo parcial: el exceso sobre la jornada son horas complementarias
+    // (art. 12.4.c ET), no extraordinarias. Son figuras distintas.
+    const partTime = Boolean(req.currentUser.part_time);
+    const ot = classifyOvertime({
+      days: daily,
+      classes: calendar.classes,
+      dailyOrdinaryMs: calendar.dailyOrdinaryMs,
+      partTime,
+    });
+    const targetMs = calendar.expectedMs;
+
+    // Extraordinarias del año en curso, para el aviso del tope del art. 35.2.
+    const yearRes = await query(
+      `SELECT type, event_time, source FROM clock_events
+        WHERE user_id = $1
+          AND event_time >= (date_trunc('year', ($2::date)) - INTERVAL '1 day')
+          AND event_time <  (date_trunc('year', ($2::date)) + INTERVAL '1 year')
+        ORDER BY event_time ASC, id ASC`,
+      [req.currentUser.id, `${month}-01`]
+    );
+    const overtimeYearMs = await overtimeForYear({
+      events: yearRes.rows,
+      year: month.slice(0, 4),
+      userId: req.currentUser.id,
+      orgId: req.currentUser.org_id,
+      weeklyHours: req.currentUser.weekly_hours,
+      workdaysPerWeek,
+      partTime,
+    });
+    const cap = yearlyCapStatus({
+      overtimeHoursYear: msToDecimalHours(overtimeYearMs),
+      cap: orgRow.rows[0]?.overtime_yearly_cap ?? 80,
+    });
 
     res.json({
       month,
@@ -248,7 +306,50 @@ clockRouter.get('/summary', validate(historySchema, 'query'), async (req, res, n
       expectedHours: msToDecimalHours(targetMs),
       balanceMs: workedMs - targetMs,
       balance: msToHoursMinutes(workedMs - targetMs),
-      days: daily,
+
+      // ---- Calendario laboral del mes ----
+      calendar: {
+        workableDays: calendar.workableDays,
+        holidayDays: calendar.holidayDays,
+        absenceDays: calendar.absenceDays,
+        dailyOrdinaryHours: msToDecimalHours(calendar.dailyOrdinaryMs),
+        workdaysPerWeek,
+      },
+
+      // ---- Registro de horas extraordinarias (art. 35.5 ET) ----
+      overtime: {
+        ordinary: msToHoursMinutes(ot.totals.ordinaryMs),
+        ordinaryDecimal: msToDecimalHours(ot.totals.ordinaryMs),
+        extra: msToHoursMinutes(ot.totals.overtimeMs),
+        extraDecimal: msToDecimalHours(ot.totals.overtimeMs),
+        nonWorkingDay: msToHoursMinutes(ot.totals.nonWorkingDayMs),
+        nonWorkingDayDecimal: msToDecimalHours(ot.totals.nonWorkingDayMs),
+        daysOverLegalDaily: ot.totals.daysOverLegalDaily,
+        yearlyCap: cap,
+      },
+
+      // ---- Tiempo parcial: horas complementarias (art. 12.4.c y 12.5 ET) ----
+      // `null` en contratos a jornada completa, donde esta figura no existe.
+      partTime,
+      complementary: partTime
+        ? {
+            total: msToHoursMinutes(ot.totals.complementaryMs),
+            totalDecimal: msToDecimalHours(ot.totals.complementaryMs),
+            yearDecimal: msToDecimalHours(overtimeYearMs),
+            ...complementaryStatus({
+              ordinaryHours: msToDecimalHours(ot.totals.ordinaryMs),
+              complementaryHours: msToDecimalHours(ot.totals.complementaryMs),
+              agreedPct:
+                req.currentUser.complementary_pct === null ||
+                req.currentUser.complementary_pct === undefined
+                  ? null
+                  : Number(req.currentUser.complementary_pct),
+            }),
+          }
+        : null,
+
+      // Cada jornada lleva ya su clasificación y su desglose de horas.
+      days: ot.days,
     });
   } catch (err) {
     next(err);

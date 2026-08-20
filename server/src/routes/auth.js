@@ -4,7 +4,13 @@ import { z } from 'zod';
 import { query, withTransaction } from '../db/pool.js';
 import { validate, passwordSchema, emailSchema } from '../middleware/validate.js';
 import { requireAuth } from '../middleware/auth.js';
-import { loginLimiter, sensitiveLimiter, forgotPasswordLimiter } from '../middleware/rateLimit.js';
+import {
+  loginLimiter,
+  loginIpLimiter,
+  sensitiveLimiter,
+  forgotPasswordIpLimiter,
+  forgotPasswordLimiter,
+} from '../middleware/rateLimit.js';
 import { csrfTokenHandler } from '../middleware/csrf.js';
 import { generateToken, sha256 } from '../utils/crypto.js';
 import { audit } from '../services/audit.js';
@@ -23,11 +29,14 @@ const loginSchema = z.object({
   password: z.string().min(1).max(128),
 });
 
-authRouter.post('/login', loginLimiter, validate(loginSchema), async (req, res, next) => {
+authRouter.post('/login', loginIpLimiter, loginLimiter, validate(loginSchema), async (req, res, next) => {
   try {
     const { email, password } = req.body;
     const { rows } = await query(
-      'SELECT id, password_hash, status FROM users WHERE email = $1',
+      `SELECT u.id, u.password_hash, u.status, o.status AS org_status
+         FROM users u
+         LEFT JOIN organizations o ON o.id = u.org_id
+        WHERE u.email = $1`,
       [email]
     );
     const user = rows[0];
@@ -40,6 +49,16 @@ authRouter.post('/login', loginLimiter, validate(loginSchema), async (req, res, 
 
     const ok = await bcrypt.compare(password, user.password_hash);
     if (!ok) return invalid();
+
+    // La credencial es correcta, así que aquí sí conviene explicar el motivo: no
+    // se está revelando nada que quien la conoce no supiera ya.
+    if (user.org_status === 'suspended') {
+      return res.status(403).json({
+        error:
+          'El acceso de tu organización está suspendido. Los registros de jornada se ' +
+          'conservan íntegros; ponte en contacto con la administración de la plataforma.',
+      });
+    }
 
     // Rotación del ID de sesión al autenticar (anti fijación de sesión)
     const csrfToken = req.session.csrfToken;
@@ -107,6 +126,13 @@ authRouter.get('/me', requireAuth, async (req, res, next) => {
       role: u.role,
       contractType: u.contract_type,
       weeklyHours: Number(u.weekly_hours),
+      // El frontend necesita saberlo para no llamar «extraordinarias» a lo que
+      // en un contrato parcial son complementarias.
+      partTime: Boolean(u.part_time),
+      complementaryPct:
+        u.complementary_pct === null || u.complementary_pct === undefined
+          ? null
+          : Number(u.complementary_pct),
       org,
     });
   } catch (err) {
@@ -189,6 +215,7 @@ const forgotSchema = z.object({ email: emailSchema });
 
 authRouter.post(
   '/forgot-password',
+  forgotPasswordIpLimiter,
   forgotPasswordLimiter,
   validate(forgotSchema),
   async (req, res, next) => {

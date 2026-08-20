@@ -127,3 +127,13 @@ export const IconCalendarPlus = (p) => (
 export const IconHistory = (p) => (
   <Icon {...p}><path d="M3.5 12a8.5 8.5 0 1 0 2.7-6.2M3.5 4.5V10H9" /><path d="M12 8v4.3l3 1.8" /></Icon>
 );
+export const IconTrash = (p) => (
+  <Icon {...p}>
+    <path d="M4 7h16M9.5 7V5.2a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1V7" />
+    <path d="M6.5 7l.8 11.3a1.7 1.7 0 0 0 1.7 1.6h6a1.7 1.7 0 0 0 1.7-1.6L17.5 7" />
+    <path d="M10.5 11v5.5M13.5 11v5.5" />
+  </Icon>
+);
+export const IconBan = (p) => (
+  <Icon {...p}><circle cx="12" cy="12" r="8.5" /><path d="M6 18 18 6" /></Icon>
+);

@@ -17,6 +17,8 @@ import { orgsRouter } from './routes/orgs.js';
 import { usersRouter } from './routes/users.js';
 import { correctionsRouter } from './routes/corrections.js';
 import { reportsRouter } from './routes/reports.js';
+import { calendarRouter } from './routes/calendar.js';
+import { documentsRouter } from './routes/documents.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -97,6 +99,8 @@ export function createApp() {
   app.use('/api/users', usersRouter);
   app.use('/api/corrections', correctionsRouter);
   app.use('/api/reports', reportsRouter);
+  app.use('/api/calendar', calendarRouter);
+  app.use('/api/documents', documentsRouter);
 
   app.get('/api/health', (req, res) => res.json({ ok: true }));
 

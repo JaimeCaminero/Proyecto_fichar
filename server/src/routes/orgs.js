@@ -32,7 +32,8 @@ const orgSchema = z.object({
 const ORG_SELECT = `id, name, legal_name, cif, ccc, self_entry_enabled,
                     to_char(lunch_start, 'HH24:MI') AS lunch_start,
                     to_char(lunch_end,   'HH24:MI') AS lunch_end,
-                    auto_close_enabled, max_shift_hours, created_at`;
+                    auto_close_enabled, max_shift_hours, created_at,
+                    status, suspended_at, suspended_reason`;
 
 function toOrgDto(r) {
   return {
@@ -47,6 +48,9 @@ function toOrgDto(r) {
     autoCloseEnabled: r.auto_close_enabled,
     maxShiftHours: Number(r.max_shift_hours),
     userCount: r.user_count !== undefined ? Number(r.user_count) : undefined,
+    status: r.status,
+    suspendedAt: r.suspended_at,
+    suspendedReason: r.suspended_reason,
     createdAt: r.created_at,
   };
 }
@@ -59,7 +63,7 @@ orgsRouter.get('/mine', requireRole('admin'), async (req, res, next) => {
   try {
     const { rows } = await query(
       `SELECT ${ORG_SELECT},
-              (SELECT COUNT(*) FROM users u WHERE u.org_id = o.id AND u.status <> 'disabled') AS user_count
+              (SELECT COUNT(*) FROM users u WHERE u.org_id = o.id AND u.status NOT IN ('disabled', 'deleted')) AS user_count
          FROM organizations o WHERE id = $1`,
       [req.currentUser.org_id]
     );
@@ -165,7 +169,7 @@ orgsRouter.get('/', async (req, res, next) => {
   try {
     const { rows } = await query(
       `SELECT ${ORG_SELECT},
-              (SELECT COUNT(*) FROM users u WHERE u.org_id = o.id AND u.status <> 'disabled') AS user_count
+              (SELECT COUNT(*) FROM users u WHERE u.org_id = o.id AND u.status NOT IN ('disabled', 'deleted')) AS user_count
        FROM organizations o
        ORDER BY o.created_at DESC`
     );
@@ -264,6 +268,117 @@ orgsRouter.put('/:id', validate(orgSchema), async (req, res, next) => {
     if (err.code === '23505') {
       return res.status(409).json({ error: 'Ya existe otra organización con ese CIF' });
     }
+    next(err);
+  }
+});
+
+// ---------- Suspender / reactivar una organización ----------
+// «Bloquear el acceso, conservar los registros». Cuando un cliente deja de usar
+// la plataforma, sus trabajadores tienen derecho a que su registro de jornada
+// siga existiendo —y la empresa sigue obligada a conservarlo cuatro años—, así
+// que suspender NUNCA borra nada: corta la entrada y deja el archivo intacto.
+const suspendSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(10, 'Explica el motivo de la suspensión (mínimo 10 caracteres)')
+    .max(500),
+});
+
+orgsRouter.post('/:id/suspend', validate(suspendSchema), async (req, res, next) => {
+  try {
+    const orgId = Number(req.params.id);
+    if (!Number.isInteger(orgId)) return res.status(400).json({ error: 'ID no válido' });
+
+    const result = await withTransaction(async (client) => {
+      const { rows } = await client.query(
+        'SELECT id, name, status FROM organizations WHERE id = $1 FOR UPDATE',
+        [orgId]
+      );
+      const org = rows[0];
+      if (!org) return { error: 404, message: 'Organización no encontrada' };
+      if (org.status === 'suspended') {
+        return { error: 400, message: 'Esa organización ya está suspendida' };
+      }
+
+      await client.query(
+        `UPDATE organizations
+            SET status = 'suspended', suspended_at = NOW(), suspended_reason = $2,
+                updated_at = NOW()
+          WHERE id = $1`,
+        [orgId, req.body.reason]
+      );
+
+      // Se cierran las sesiones abiertas en el momento de suspender: si no, quien
+      // ya estuviera dentro seguiría fichando hasta que su cookie caducara.
+      const { rowCount } = await client.query(
+        `DELETE FROM "session"
+          WHERE (sess->>'userId')::bigint IN (SELECT id FROM users WHERE org_id = $1)`,
+        [orgId]
+      );
+
+      await audit(client, {
+        orgId,
+        actorUserId: req.currentUser.id,
+        action: 'org_suspend',
+        entity: 'organizations',
+        entityId: orgId,
+        oldValue: { status: 'active' },
+        newValue: { status: 'suspended', sessionsRevoked: rowCount },
+        reason: req.body.reason,
+      });
+
+      return { sessionsRevoked: rowCount, name: org.name };
+    });
+
+    if (result.error) return res.status(result.error).json({ error: result.message });
+    res.json({ ok: true, ...result });
+  } catch (err) {
+    next(err);
+  }
+});
+
+orgsRouter.post('/:id/activate', async (req, res, next) => {
+  try {
+    const orgId = Number(req.params.id);
+    if (!Number.isInteger(orgId)) return res.status(400).json({ error: 'ID no válido' });
+
+    const result = await withTransaction(async (client) => {
+      const { rows } = await client.query(
+        'SELECT id, status, suspended_reason FROM organizations WHERE id = $1 FOR UPDATE',
+        [orgId]
+      );
+      const org = rows[0];
+      if (!org) return { error: 404, message: 'Organización no encontrada' };
+      if (org.status === 'active') {
+        return { error: 400, message: 'Esa organización ya está activa' };
+      }
+
+      await client.query(
+        `UPDATE organizations
+            SET status = 'active', suspended_at = NULL, suspended_reason = NULL,
+                updated_at = NOW()
+          WHERE id = $1`,
+        [orgId]
+      );
+
+      await audit(client, {
+        orgId,
+        actorUserId: req.currentUser.id,
+        action: 'org_activate',
+        entity: 'organizations',
+        entityId: orgId,
+        oldValue: { status: 'suspended', reason: org.suspended_reason },
+        newValue: { status: 'active' },
+        reason: 'Reactivación del acceso de la organización',
+      });
+
+      return {};
+    });
+
+    if (result.error) return res.status(result.error).json({ error: result.message });
+    res.json({ ok: true });
+  } catch (err) {
     next(err);
   }
 });

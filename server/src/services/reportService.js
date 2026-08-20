@@ -43,7 +43,7 @@ function fmtWithinShift(instant, shiftDate) {
  * Construye la estructura de datos del informe de un empleado.
  * Estructura exigida: empresa + trabajador + detalle diario + totales.
  */
-export function buildReportData({ org, user, events, month }) {
+export function buildReportData({ org, user, events, month, hours = null }) {
   const dailyRows = [];
   let totalWorkedMs = 0;
   let totalBreakMs = 0;
@@ -101,6 +101,10 @@ export function buildReportData({ org, user, events, month }) {
       break: msToHoursMinutes(totalBreakMs),
       daysWorked: dailyRows.length,
     },
+    // Bloque del art. 35.5: totalización mensual de horas ordinarias y
+    // extraordinarias. Va aquí y no calculado dentro porque depende del
+    // calendario laboral (festivos y ausencias), que vive en la base de datos.
+    hours,
   };
 }
 
@@ -143,6 +147,60 @@ export function reportToCsv(data) {
   }
   lines.push('');
   lines.push(`TOTAL MES;${esc(data.totals.worked)} (${data.totals.workedDecimal} h);;Días trabajados;${data.totals.daysWorked}`);
+
+  // Totalización mensual. En jornada completa la exige el art. 35.5 ET; a tiempo
+  // parcial la exige el art. 12.4.c, que además obliga a ENTREGAR copia de este
+  // resumen junto con el recibo de salarios.
+  if (data.hours) {
+    const h = data.hours;
+    lines.push('');
+    lines.push(
+      h.partTime
+        ? 'TOTALIZACIÓN MENSUAL (art. 12.4.c del Estatuto de los Trabajadores — tiempo parcial)'
+        : 'TOTALIZACIÓN MENSUAL (art. 35.5 del Estatuto de los Trabajadores)'
+    );
+    lines.push(`Tipo de jornada;${h.partTime ? 'Tiempo parcial' : 'Tiempo completo'}`);
+    lines.push(`Jornada diaria ordinaria (h);${h.dailyOrdinaryHours}`);
+    lines.push(`Días laborables del mes;${h.workableDays}`);
+    lines.push(`Días festivos;${h.holidayDays}`);
+    lines.push(`Días de ausencia;${h.absenceDays}`);
+    lines.push(`Horas ordinarias;${esc(h.ordinary)} (${h.ordinaryDecimal} h)`);
+    if (h.partTime) {
+      lines.push(`HORAS COMPLEMENTARIAS;${esc(h.complementary)} (${h.complementaryDecimal} h)`);
+      const c = h.complementaryStatus;
+      if (c) {
+        lines.push(
+          c.agreed
+            ? `Tope pactado de complementarias;${c.limit} h (${c.limitPct}% de las ordinarias)`
+            : 'Tope pactado de complementarias;SIN PACTO REGISTRADO'
+        );
+        if (c.exceeded) {
+          lines.push('Aviso;Las horas complementarias superan el tope indicado');
+        }
+        if (c.withoutAgreement) {
+          lines.push(
+            'Aviso;Se han registrado horas complementarias sin pacto escrito (art. 12.5 ET)'
+          );
+        }
+      }
+    } else {
+      lines.push(`HORAS EXTRAORDINARIAS;${esc(h.extra)} (${h.extraDecimal} h)`);
+    }
+    lines.push(`Trabajo en día no laborable;${esc(h.nonWorkingDay)} (${h.nonWorkingDayDecimal} h)`);
+    lines.push(`Jornadas por encima de las 9 h ordinarias (art. 34.3);${h.daysOverLegalDaily}`);
+    if (h.yearlyCap) {
+      lines.push(
+        `Extraordinarias acumuladas en el año;${h.yearlyCap.used} h de un tope de referencia de ${h.yearlyCap.cap} h`
+      );
+    }
+    lines.push('');
+    lines.push(
+      h.partTime
+        ? 'Nota;En un contrato a tiempo parcial no caben horas extraordinarias (art. 12.4.c ET): las horas que exceden la jornada son complementarias y requieren pacto escrito. Este resumen debe entregarse a la persona trabajadora junto con el recibo de salarios.'
+        : 'Nota;El trabajo en día no laborable se totaliza aparte de las horas extraordinarias porque su tratamiento y su retribución son distintos.'
+    );
+  }
+
   return lines.join('\r\n');
 }
 
@@ -247,6 +305,71 @@ export function reportToPdfStream(data) {
         'alcanzar el límite configurado. Dato estimado, pendiente de confirmación o subsanación.'
       );
     }
+    doc.fillColor('#000');
+  }
+
+  if (data.hours) {
+    const h = data.hours;
+    doc.moveDown(1.2);
+    doc.fontSize(11).font('Helvetica-Bold')
+      .text(h.partTime
+        ? 'TOTALIZACIÓN MENSUAL (art. 12.4.c ET — tiempo parcial)'
+        : 'TOTALIZACIÓN MENSUAL (art. 35.5 ET)');
+    doc.moveDown(0.3);
+    doc.font('Helvetica').fontSize(9.5);
+    doc.text(`Jornada diaria ordinaria: ${h.dailyOrdinaryHours} h · Días laborables: ${h.workableDays} · ` +
+             `Festivos: ${h.holidayDays} · Ausencias: ${h.absenceDays}`);
+    doc.moveDown(0.3);
+    doc.text(`Horas ordinarias: ${h.ordinary} (${h.ordinaryDecimal} h)`);
+    doc.font('Helvetica-Bold');
+    if (h.partTime) {
+      doc.text(`Horas complementarias: ${h.complementary} (${h.complementaryDecimal} h)`);
+      doc.font('Helvetica');
+      const c = h.complementaryStatus;
+      if (c) {
+        doc.text(
+          c.agreed
+            ? `Tope pactado: ${c.limit} h (${c.limitPct}% de las ordinarias)`
+            : 'Tope pactado: sin pacto de horas complementarias registrado'
+        );
+        if (c.exceeded || c.withoutAgreement) {
+          doc
+            .fillColor('#b00020')
+            .text(
+              c.withoutAgreement
+                ? 'AVISO: hay horas complementarias sin pacto escrito que las ampare (art. 12.5 ET).'
+                : 'AVISO: las horas complementarias superan el tope pactado.'
+            )
+            .fillColor('#000');
+        }
+      }
+    } else {
+      doc.text(`Horas extraordinarias: ${h.extra} (${h.extraDecimal} h)`);
+    }
+    doc.font('Helvetica');
+    doc.text(`Trabajo en día no laborable (festivo, descanso o ausencia): ` +
+             `${h.nonWorkingDay} (${h.nonWorkingDayDecimal} h)`);
+    if (h.daysOverLegalDaily > 0) {
+      doc.text(`Jornadas que superan las 9 horas ordinarias diarias del art. 34.3 ET: ` +
+               `${h.daysOverLegalDaily}`);
+    }
+    if (h.yearlyCap) {
+      doc.text(`Extraordinarias acumuladas en el año: ${h.yearlyCap.used} h ` +
+               `(tope de referencia del art. 35.2 ET: ${h.yearlyCap.cap} h)`);
+    }
+    doc.moveDown(0.5);
+    doc.fontSize(7.5).fillColor('#555').text(
+      h.partTime
+        ? 'En un contrato a tiempo parcial no caben horas extraordinarias (art. 12.4.c ET): las ' +
+          'horas que exceden la jornada pactada son complementarias, requieren pacto escrito y ' +
+          'tienen su propio tope. Este resumen mensual debe entregarse a la persona trabajadora ' +
+          'junto con el recibo de salarios, y conservarse cuatro años.'
+        : 'El trabajo en día no laborable se totaliza aparte de las horas extraordinarias porque su ' +
+          'tratamiento y su retribución son distintos. Esta aplicación no determina si las ' +
+          'extraordinarias se abonan o se compensan con descanso (art. 35.1 ET), decisión que ' +
+          'corresponde a la empresa; el tope anual del art. 35.2 computa solo las abonadas.',
+      { align: 'justify' }
+    );
     doc.fillColor('#000');
   }
 

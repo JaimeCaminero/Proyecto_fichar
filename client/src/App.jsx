@@ -18,11 +18,16 @@ import Journeys from './pages/admin/Journeys.jsx';
 import Corrections from './pages/admin/Corrections.jsx';
 import AuditLog from './pages/admin/AuditLog.jsx';
 import Reports from './pages/admin/Reports.jsx';
+import Calendar from './pages/admin/Calendar.jsx';
+import Documents from './pages/admin/Documents.jsx';
 
 /** Destino natural de cada rol al entrar o al pedir una ruta que no le toca. */
 function homeFor(role) {
   return role === 'superadmin' ? '/admin' : '/';
 }
+
+/** Quien puede consultar el registro de la plantilla, sin poder gestionarla. */
+const PUEDE_CONSULTAR = ['admin', 'superadmin', 'worker_rep'];
 
 function Protected({ children, roles }) {
   const { user, loading } = useAuth();
@@ -77,7 +82,7 @@ export default function App() {
         <Route
           path="/"
           element={
-            <Protected roles={['employee', 'admin']}>
+            <Protected roles={['employee', 'admin', 'worker_rep']}>
               <Dashboard />
             </Protected>
           }
@@ -85,7 +90,7 @@ export default function App() {
         <Route
           path="/registro"
           element={
-            <Protected roles={['employee', 'admin']}>
+            <Protected roles={['employee', 'admin', 'worker_rep']}>
               <Timesheet />
             </Protected>
           }
@@ -103,7 +108,7 @@ export default function App() {
         <Route
           path="/admin"
           element={
-            <Protected roles={['admin', 'superadmin']}>
+            <Protected roles={PUEDE_CONSULTAR}>
               <AdminLayout />
             </Protected>
           }
@@ -130,10 +135,56 @@ export default function App() {
               </Protected>
             }
           />
-          <Route path="employees" element={<Employees />} />
-          <Route path="journeys" element={<Journeys />} />
-          <Route path="corrections" element={<Corrections />} />
-          <Route path="audit" element={<AuditLog />} />
+          {/* La representación legal solo consulta: estas pantallas gestionan, así
+              que quedan fuera de su alcance. El API lo comprueba igualmente. */}
+          <Route
+            path="employees"
+            element={
+              <Protected roles={['admin', 'superadmin']}>
+                <Employees />
+              </Protected>
+            }
+          />
+          <Route
+            path="journeys"
+            element={
+              <Protected roles={['admin', 'superadmin']}>
+                <Journeys />
+              </Protected>
+            }
+          />
+          <Route
+            path="corrections"
+            element={
+              <Protected roles={['admin', 'superadmin']}>
+                <Corrections />
+              </Protected>
+            }
+          />
+          <Route
+            path="audit"
+            element={
+              <Protected roles={['admin', 'superadmin']}>
+                <AuditLog />
+              </Protected>
+            }
+          />
+          <Route
+            path="calendar"
+            element={
+              <Protected roles={['admin', 'superadmin']}>
+                <Calendar />
+              </Protected>
+            }
+          />
+          <Route
+            path="documents"
+            element={
+              <Protected roles={['admin', 'superadmin']}>
+                <Documents />
+              </Protected>
+            }
+          />
           <Route path="reports" element={<Reports />} />
         </Route>
 

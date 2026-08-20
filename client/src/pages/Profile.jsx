@@ -1,15 +1,16 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useTheme } from '../context/ThemeContext.jsx';
 import AppShell, { initialsOf } from '../components/AppShell.jsx';
 import { Alert, Field, PageHead } from '../components/Ui.jsx';
-import { IconCheck, IconKey, IconShield } from '../components/Icons.jsx';
+import { IconCheck, IconDownload, IconFile, IconKey, IconShield } from '../components/Icons.jsx';
 
 const ROLE_LABEL = {
   employee: 'Empleado',
   admin: 'Administrador de la organización',
   superadmin: 'Administrador de la plataforma',
+  worker_rep: 'Representación legal de los trabajadores',
 };
 
 const THEMES = [
@@ -23,11 +24,20 @@ export default function Profile() {
   const { preference, setTheme } = useTheme();
 
   const [pw, setPw] = useState({ current: '', next: '', confirm: '' });
+  const [docs, setDocs] = useState([]);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
 
   const set = (k) => (e) => setPw((p) => ({ ...p, [k]: e.target.value }));
+
+  // El documento que establece cómo se registra su jornada le afecta directamente:
+  // tenerlo a mano es parte de su derecho de información, no una cortesía.
+  useEffect(() => {
+    api('GET', '/api/documents')
+      .then((r) => setDocs(r.documents.filter((d) => !d.archivedAt)))
+      .catch(() => setDocs([]));
+  }, []);
 
   async function changePassword(e) {
     e.preventDefault();
@@ -84,9 +94,23 @@ export default function Profile() {
                   <input id="p-email" value={user?.email ?? ''} disabled />
                 </Field>
                 <Field label="Tipo de contrato" htmlFor="p-contract">
-                  <input id="p-contract" value={user?.contractType ?? '—'} disabled />
+                  <input
+                    id="p-contract"
+                    value={
+                      user?.partTime
+                        ? `${user?.contractType ?? '—'} · a tiempo parcial`
+                        : user?.contractType ?? '—'
+                    }
+                    disabled
+                  />
                 </Field>
-                <Field label="Jornada semanal" htmlFor="p-hours">
+                <Field
+                  label="Jornada semanal"
+                  htmlFor="p-hours"
+                  hint={user?.partTime
+                    ? 'Las horas que excedan tu jornada son complementarias, no extraordinarias (art. 12.4.c ET).'
+                    : undefined}
+                >
                   <input
                     id="p-hours"
                     value={user?.weeklyHours ? `${user.weeklyHours} h` : '—'}
@@ -202,6 +226,36 @@ export default function Profile() {
             </div>
           </div>
 
+          {docs.length > 0 && (
+            <div className="card">
+              <div className="card__head">
+                <div>
+                  <div className="card__title">Documentación que te afecta</div>
+                  <p className="card__desc">
+                    Cómo se organiza el registro de jornada en tu empresa (art. 34.9 ET) y los
+                    pactos que te conciernen.
+                  </p>
+                </div>
+                <IconFile size={20} className="muted" />
+              </div>
+              <div className="card__body">
+                <ul className="doc-list">
+                  {docs.map((d) => (
+                    <li key={d.id}>
+                      <a href={`/api/documents/${d.id}/content`}>
+                        <IconDownload size={15} />
+                        <span>
+                          <strong>{d.title}</strong>
+                          <span className="muted small"> · {d.kindLabel}</span>
+                        </span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          )}
+
           <div className="card">
             <div className="card__head">
               <div>
@@ -220,6 +274,14 @@ export default function Profile() {
                   asiento nuevo, que queda auditado con su motivo.
                 </li>
                 <li>Se conservan 4 años, plazo que exige la normativa laboral.</li>
+                {user?.partTime && (
+                  <li>
+                    Tu contrato es a tiempo parcial: tu empresa debe entregarte cada mes, junto con
+                    el recibo de salarios, el resumen de todas las horas realizadas —ordinarias y
+                    complementarias— (art. 12.4.c ET). Puedes descargarlo tú mismo desde{' '}
+                    <strong>Registro de horas</strong>.
+                  </li>
+                )}
               </ul>
             </div>
           </div>

@@ -24,6 +24,7 @@ const ROLE_LABEL = {
   employee: 'Empleado',
   admin: 'Administrador',
   superadmin: 'Administrador de la plataforma',
+  worker_rep: 'Representación legal',
 };
 
 /** Iniciales para el avatar. Sin fotos: es un dato personal más que conservar. */
@@ -65,12 +66,14 @@ const NAV = {
         { to: '/admin/employees', label: 'Equipo', icon: IconUsers },
         { to: '/admin/journeys', label: 'Registro manual', icon: IconCalendarPlus },
         { to: '/admin/corrections', label: 'Subsanaciones', icon: IconEdit },
+        { to: '/admin/calendar', label: 'Calendario y ausencias', icon: IconClock },
       ],
     },
     {
       label: 'Cumplimiento',
       items: [
         { to: '/admin/reports', label: 'Informes', icon: IconFile },
+        { to: '/admin/documents', label: 'Documentación', icon: IconFile },
         { to: '/admin/audit', label: 'Auditoría', icon: IconShield },
       ],
     },
@@ -80,6 +83,27 @@ const NAV = {
         { to: '/admin/organization', label: 'Datos y ajustes', icon: IconBuilding },
         { to: '/perfil', label: 'Mi perfil', icon: IconSettings },
       ],
+    },
+  ],
+  // Representación legal de los trabajadores (art. 34.9 ET): SOLO consulta.
+  // No ficha por nadie, no subsana y no da de alta ni de baja. Además ficha lo
+  // suyo como cualquier otra persona de la plantilla.
+  worker_rep: [
+    {
+      items: [
+        { to: '/', label: 'Panel de control', icon: IconGauge, end: true },
+        { to: '/registro', label: 'Mi registro', icon: IconClock },
+      ],
+    },
+    {
+      label: 'Representación legal',
+      items: [
+        { to: '/admin', label: 'Registro de la plantilla', icon: IconUsers, end: true },
+        { to: '/admin/reports', label: 'Informes', icon: IconFile },
+      ],
+    },
+    {
+      items: [{ to: '/perfil', label: 'Mi perfil', icon: IconSettings }],
     },
   ],
   superadmin: [
@@ -102,6 +126,7 @@ const NAV = {
       label: 'Cumplimiento',
       items: [
         { to: '/admin/reports', label: 'Informes', icon: IconFile },
+        { to: '/admin/documents', label: 'Documentación', icon: IconFile },
         { to: '/admin/audit', label: 'Auditoría', icon: IconShield },
       ],
     },

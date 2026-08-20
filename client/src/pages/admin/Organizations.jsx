@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../api/client.js';
 import { Alert, EmptyRow, Field, Modal, PageHead } from '../../components/Ui.jsx';
-import { IconBuilding, IconCheck, IconEdit, IconMail } from '../../components/Icons.jsx';
+import {
+  IconBan,
+  IconBuilding,
+  IconCheck,
+  IconEdit,
+  IconMail,
+  IconPlay,
+} from '../../components/Icons.jsx';
 
 const emptyForm = {
   name: '', legalName: '', cif: '', ccc: '', adminEmail: '', adminName: '', adminNif: '',
@@ -11,6 +18,8 @@ export default function Organizations() {
   const [orgs, setOrgs] = useState([]);
   const [form, setForm] = useState(emptyForm);
   const [editing, setEditing] = useState(null);
+  const [suspending, setSuspending] = useState(null);
+  const [suspendReason, setSuspendReason] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -69,6 +78,24 @@ export default function Organizations() {
     );
     if (r) setEditing(null);
   }
+
+  async function onSuspend(e) {
+    e.preventDefault();
+    const r = await run(
+      () => api('POST', `/api/orgs/${suspending.id}/suspend`, { reason: suspendReason }),
+      'Acceso suspendido. Los registros de jornada se conservan intactos.'
+    );
+    if (r) {
+      setSuspending(null);
+      setSuspendReason('');
+    }
+  }
+
+  const onActivate = (o) =>
+    run(
+      () => api('POST', `/api/orgs/${o.id}/activate`),
+      `${o.name} vuelve a tener acceso.`
+    );
 
   return (
     <>
@@ -152,13 +179,14 @@ export default function Organizations() {
                     <th>CIF</th>
                     <th>CCC</th>
                     <th className="num">Personas</th>
+                    <th>Estado</th>
                     <th>Alta</th>
                     <th />
                   </tr>
                 </thead>
                 <tbody>
                   {orgs.length === 0 && (
-                    <EmptyRow colSpan={6} icon={IconBuilding} title="Sin organizaciones">
+                    <EmptyRow colSpan={7} icon={IconBuilding} title="Sin organizaciones">
                       Crea la primera con el formulario de arriba.
                     </EmptyRow>
                   )}
@@ -171,6 +199,21 @@ export default function Organizations() {
                       <td className="time">{o.cif}</td>
                       <td className="time muted">{o.ccc || '—'}</td>
                       <td className="num">{o.userCount}</td>
+                      <td>
+                        {o.status === 'suspended' ? (
+                          <>
+                            <span className="pill pill--danger">Suspendida</span>
+                            <div className="muted small" style={{ marginTop: '0.3rem', maxWidth: 220 }}>
+                              {o.suspendedReason}
+                            </div>
+                          </>
+                        ) : (
+                          <span className="pill pill--active">
+                            <span className="pill__dot" />
+                            Activa
+                          </span>
+                        )}
+                      </td>
                       <td className="muted small">
                         {new Date(o.createdAt).toLocaleDateString('es-ES', {
                           day: '2-digit', month: 'short', year: 'numeric',
@@ -182,6 +225,25 @@ export default function Organizations() {
                             <IconEdit size={14} />
                             Editar
                           </button>
+                          {o.status === 'suspended' ? (
+                            <button
+                              className="btn btn--sm"
+                              disabled={busy}
+                              onClick={() => onActivate(o)}
+                            >
+                              <IconPlay size={13} />
+                              Reactivar
+                            </button>
+                          ) : (
+                            <button
+                              className="btn btn--danger btn--sm"
+                              disabled={busy}
+                              onClick={() => { setSuspendReason(''); setSuspending(o); }}
+                            >
+                              <IconBan size={14} />
+                              Suspender
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -192,6 +254,50 @@ export default function Organizations() {
           </div>
         </div>
       </div>
+
+      {suspending && (
+        <Modal title={`Suspender ${suspending.name}`} onClose={() => setSuspending(null)}>
+          <form onSubmit={onSuspend} noValidate>
+            <div className="card__body">
+              <Alert kind="warning" title="Se corta el acceso, no se borra nada">
+                Nadie de esta organización podrá entrar —tampoco su administración— y las
+                sesiones abiertas se cierran al instante. Los {suspending.userCount} registros
+                de plantilla y todo su historial de fichajes se conservan íntegros: la empresa
+                sigue obligada a guardarlos cuatro años y tú puedes seguir emitiendo sus
+                informes. Es reversible en cualquier momento.
+              </Alert>
+              <div className="form-grid" style={{ marginTop: '1rem' }}>
+                <Field
+                  label="Motivo"
+                  required
+                  htmlFor="s-reason"
+                  full
+                  hint="Queda en la auditoría y se muestra en el listado."
+                >
+                  <input
+                    id="s-reason"
+                    required
+                    minLength={10}
+                    placeholder="Ej.: Fin de contrato de servicio el 31/08"
+                    value={suspendReason}
+                    onChange={(e) => setSuspendReason(e.target.value)}
+                  />
+                </Field>
+              </div>
+            </div>
+            <div className="card__foot row row--end">
+              <button type="button" className="btn btn--secondary" onClick={() => setSuspending(null)}>
+                Cancelar
+              </button>
+              <button className="btn btn--danger" disabled={busy || suspendReason.trim().length < 10}>
+                {busy && <span className="spinner" />}
+                <IconBan size={16} />
+                Suspender el acceso
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
 
       {editing && (
         <Modal title={`Editar ${editing.name}`} onClose={() => setEditing(null)}>
